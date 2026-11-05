@@ -1,0 +1,15 @@
+# Generated simulation files
+build/
+*.vcd
+*.fst
+*.vvp
+
+# Common simulator outputs
+*.vpd
+*.wlf
+
+# macOS metadata
+.DS_Store
+
+# Editor temporary files
+*~
