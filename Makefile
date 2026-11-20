@@ -77,10 +77,25 @@ test-coefficient-bank: $(BUILD_DIR)/coefficient_bank_sim
 wave-coefficient-bank: test-coefficient-bank
 	$(VIEWER) $(BUILD_DIR)/coefficient_bank.vcd
 
+# FIR datapath simulation
+$(BUILD_DIR)/fir_datapath_sim: $(RTL_DIR)/fir_datapath.sv \
+        $(RTL_DIR)/sample_history.sv $(RTL_DIR)/coefficient_bank.sv \
+        $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv \
+        $(TB_DIR)/tb_fir_datapath.sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_fir_datapath -o $@ $^
+
+test-fir-datapath: $(BUILD_DIR)/fir_datapath_sim
+	cd $(BUILD_DIR) && $(VVP) fir_datapath_sim
+
+wave-fir-datapath: test-fir-datapath
+	$(VIEWER) $(BUILD_DIR)/fir_datapath.vcd
+
 .PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
         test-multiplier wave-multiplier test-mac wave-mac \
         test-sample-history wave-sample-history \
-        test-coefficient-bank wave-coefficient-bank clean
+        test-coefficient-bank wave-coefficient-bank \
+        test-fir-datapath wave-fir-datapath clean
 
 help:
 	@echo "Available commands:"
@@ -96,6 +111,8 @@ help:
 	@echo "  make wave-sample-history    - View sample-history waveform"
 	@echo "  make test-coefficient-bank  - Simulate coefficient bank"
 	@echo "  make wave-coefficient-bank  - View coefficient-bank waveform"
+	@echo "  make test-fir-datapath      - Simulate 4-tap FIR datapath"
+	@echo "  make wave-fir-datapath      - View FIR datapath waveform"
 	@echo "  make wave                   - Alias for make wave-register"
 	@echo "  make clean                  - Remove generated simulation files"
 

@@ -38,7 +38,7 @@ The four registers are flops with a write decoder and a 4-to-1 read mux. They ar
 - 16-bit coefficients
 - Sample history
 - The counter that generates `tap_idx`
-- The MAC that consumes `coeff_out`
+- The MAC. [`fir_datapath`](fir_datapath.md) connects `coeff_out` to `mac.coeff`.
 - Q1.15 interpretation of the stored integer
 
 ## Verification

@@ -41,7 +41,7 @@ The largest-magnitude 8 x 8 product is `-128 * -128 = 16384`. Sixty-four of thos
 ## Out of scope for this module
 
 - 16 x 16 multiplication and a 40-bit sum
-- Sample history, coefficient memory, and address generation
+- Sample history, coefficient memory, and address generation. [`fir_datapath`](fir_datapath.md) wires those blocks to this MAC.
 - Rounding, truncation, or saturation back to 16 bits
 - Q1.15 or any other fractional format
 - The controller that pulses `clear` and counts taps

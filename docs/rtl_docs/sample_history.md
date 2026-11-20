@@ -37,7 +37,7 @@ The four registers are flops with a 4-to-1 mux on the read port. They are not a 
 - 16-bit samples
 - Coefficient storage
 - The counter that generates `tap_idx`
-- The MAC that consumes `sample_out`
+- The MAC. [`fir_datapath`](fir_datapath.md) connects `sample_out` to `mac.sample`.
 
 ## Verification
 
