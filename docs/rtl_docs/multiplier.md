@@ -24,7 +24,7 @@ The module has no `` `timescale ``. Icarus Verilog warns about that when the tes
 
 - 16 x 16 multiplication
 - Pipelining or a registered product
-- Accumulation
+- Accumulation. The prototype MAC is [`mac`](mac.md)
 - Q1.15 scaling
 
 ## Verification

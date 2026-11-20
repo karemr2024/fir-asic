@@ -6,17 +6,18 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds three reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
+The tree holds four reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
 | `register8` | `rtl/register8.sv` | 8-bit register, synchronous reset, clock enable | Smoke test. Waveform only. |
 | `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
 | `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. `make test-multiplier`. |
+| `mac` | `rtl/mac.sv` | Signed 8 x 8 product accumulated into 32 bits | Self-checking. `make test-mac`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: a MAC that accumulates products, sample history, coefficient storage, output scaling, the controller, or a top-level FIR.
+Not in the tree yet: sample history, coefficient storage, output scaling, the controller, or a top-level FIR. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
 
 ## Proposed specification
 
@@ -66,6 +67,9 @@ make wave-accumulator
 make test-multiplier
 make wave-multiplier
 
+make test-mac
+make wave-mac
+
 make clean
 ```
 
@@ -80,6 +84,7 @@ VCD names, written under `build/` because `vvp` is started there:
 | `tb_register8` | `build/waveform.vcd` |
 | `tb_accumulator` | `build/accumulator.vcd` |
 | `tb_multiplier` | `build/multiplier.vcd` |
+| `tb_mac` | `build/mac.vcd` |
 
 ## Git workflow
 

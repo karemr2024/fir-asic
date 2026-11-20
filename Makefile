@@ -44,8 +44,19 @@ test-multiplier: $(BUILD_DIR)/multiplier_sim
 wave-multiplier: test-multiplier
 	$(VIEWER) $(BUILD_DIR)/multiplier.vcd
 
+# MAC simulation
+$(BUILD_DIR)/mac_sim: $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_mac.sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_mac -o $@ $^
+
+test-mac: $(BUILD_DIR)/mac_sim
+	cd $(BUILD_DIR) && $(VVP) mac_sim
+
+wave-mac: test-mac
+	$(VIEWER) $(BUILD_DIR)/mac.vcd
+
 .PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
-        test-multiplier wave-multiplier clean
+        test-multiplier wave-multiplier test-mac wave-mac clean
 
 help:
 	@echo "Available commands:"
@@ -55,6 +66,8 @@ help:
 	@echo "  make wave-accumulator   - View accumulator waveform"
 	@echo "  make test-multiplier    - Simulate multiplier"
 	@echo "  make wave-multiplier    - View multiplier waveform"
+	@echo "  make test-mac           - Simulate MAC datapath"
+	@echo "  make wave-mac           - View MAC waveform"
 	@echo "  make wave               - Alias for make wave-register"
 	@echo "  make clean              - Remove generated simulation files"
 
