@@ -102,12 +102,27 @@ test-fir-controller: $(BUILD_DIR)/fir_controller_sim
 wave-fir-controller: test-fir-controller
 	$(VIEWER) $(BUILD_DIR)/fir_controller.vcd
 
+# FIR top simulation
+$(BUILD_DIR)/fir_top_sim: $(RTL_DIR)/fir_top.sv $(RTL_DIR)/fir_controller.sv \
+        $(RTL_DIR)/fir_datapath.sv $(RTL_DIR)/sample_history.sv \
+        $(RTL_DIR)/coefficient_bank.sv $(RTL_DIR)/mac.sv \
+        $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_fir_top.sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_fir_top -o $@ $^
+
+test-fir-top: $(BUILD_DIR)/fir_top_sim
+	cd $(BUILD_DIR) && $(VVP) fir_top_sim
+
+wave-fir-top: test-fir-top
+	$(VIEWER) $(BUILD_DIR)/fir_top.vcd
+
 .PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
         test-multiplier wave-multiplier test-mac wave-mac \
         test-sample-history wave-sample-history \
         test-coefficient-bank wave-coefficient-bank \
         test-fir-datapath wave-fir-datapath \
-        test-fir-controller wave-fir-controller clean
+        test-fir-controller wave-fir-controller \
+        test-fir-top wave-fir-top clean
 
 help:
 	@echo "Available commands:"
@@ -127,6 +142,8 @@ help:
 	@echo "  make wave-fir-datapath      - View FIR datapath waveform"
 	@echo "  make test-fir-controller    - Simulate FIR controller"
 	@echo "  make wave-fir-controller    - View FIR controller waveform"
+	@echo "  make test-fir-top           - Simulate 4-tap FIR top"
+	@echo "  make wave-fir-top           - View FIR top waveform"
 	@echo "  make wave                   - Alias for make wave-register"
 	@echo "  make clean                  - Remove generated simulation files"
 

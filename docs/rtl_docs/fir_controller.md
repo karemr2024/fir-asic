@@ -2,7 +2,7 @@
 
 File: `rtl/fir_controller.sv`
 
-Synthesizable controller for one 4-tap convolution. It is not connected to [`fir_datapath`](fir_datapath.md). The datapath still has to be driven by the testbench, or later by a top-level module that wires these outputs to the datapath inputs.
+Synthesizable controller for one 4-tap convolution. [`fir_top`](fir_top.md) wires these outputs to [`fir_datapath`](fir_datapath.md). This module does not load samples or coefficients.
 
 The FSM is Moore. `tap_idx`, `mac_clear`, `mac_en`, `busy`, and `done` depend on the current state, so they change just after the rising edge and are stable for the rest of the cycle. `fir_datapath` would use them on the next rising edge.
 
