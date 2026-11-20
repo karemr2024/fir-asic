@@ -1,0 +1,98 @@
+# FIR Convolution Accelerator ASIC
+
+8-bit prototype of a time-multiplexed FIR convolution accelerator for EECE 7353 VLSI Design, Fall 2026. The prototype exists to get a working datapath through simulation before widening it. The proposed chip is a 64-tap, 16-bit design aimed at Tiny Tapeout on SkyWater SKY130, once the PDK and shuttle limits are confirmed.
+
+The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/Finite%20Impulse%20Response%20Convolution.pdf).
+
+## Current prototype
+
+The tree holds three reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
+
+| Block | File | What it does now | Check |
+| --- | --- | --- | --- |
+| `register8` | `rtl/register8.sv` | 8-bit register, synchronous reset, clock enable | Smoke test. Waveform only. |
+| `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
+| `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. Not yet a `make` target. |
+
+`register8` and `accumulator` are on `main`. `multiplier` is in the working tree and has been simulated; it is the next functional commit, together with its testbench and Makefile target.
+
+Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
+
+Not in the tree yet: a MAC that accumulates products, sample history, coefficient storage, output scaling, the controller, or a top-level FIR.
+
+## Proposed specification
+
+These numbers are the later target. They are not implemented.
+
+| Parameter | Proposed target |
+| --- | --- |
+| Architecture | One time-multiplexed MAC |
+| Taps | 64, parameterized |
+| Samples and coefficients | 16-bit signed |
+| Multiplier | 16 x 16, full 32-bit product |
+| Accumulator | 40-bit signed |
+| Output | 16-bit after scaling, rounding or truncation, and saturation |
+| Sample history | Last 64 samples, described in the slides as a shift register |
+| Coefficient storage | 64 x 16-bit, loaded from outside the chip |
+| Reference sample rate | 48 kHz |
+| Preliminary clock | 50 MHz, to be closed after synthesis |
+| Verification | Self-checking RTL compared bit-exact with a fixed-point software model |
+| Physical design | Cadence synthesis, timing, place-and-route, and physical verification |
+
+At 48 kHz and 50 MHz there are about 1042 clock cycles per audio sample. A 64-tap MAC uses a small fraction of that. A 64-tap impulse response is about 1.33 ms, which is a short effect, not a full reverb. ADC, DAC, and coefficient-file handling stay off chip.
+
+The 16-bit datapath may use Q1.15. That format is not chosen. Output scaling, rounding, saturation, and coefficient normalization stay open until the full-width datapath is designed. The 8-bit prototype stays in signed integers and does not encode a fractional format.
+
+## Repository layout
+
+```
+rtl/                 synthesizable blocks
+tb/                  testbenches, one per block
+docs/rtl_docs/       behavior of the current RTL
+docs/tb_docs/        what each testbench stimulates and checks
+build/               simulator binaries and VCDs (gitignored)
+Makefile
+```
+
+## Simulation
+
+Requires Icarus Verilog (`iverilog`, `vvp`). Waveform targets expect [Surfer](https://surfer-project.org/).
+
+```sh
+make test-register
+make wave-register
+
+make test-accumulator
+make wave-accumulator
+
+make clean
+```
+
+`make wave` is an alias for `make wave-register`. `make help` prints the same targets.
+
+The multiplier has no Makefile rule yet. This command matches the other benches and is what the multiplier note refers to:
+
+```sh
+mkdir -p build
+iverilog -g2012 -Wall -s tb_multiplier -o build/multiplier_sim \
+    rtl/multiplier.sv tb/tb_multiplier.sv
+cd build && vvp multiplier_sim
+```
+
+That run prints `ALL MULTIPLIER TESTS PASSED`. Icarus also warns that `multiplier` has no explicit time unit. The testbench supplies `` `timescale 1ns/1ps ``. The warning is recorded in the multiplier note and is not treated as a functional failure.
+
+VCD names, written under `build/` because `vvp` is started there:
+
+| Test | Dump |
+| --- | --- |
+| `tb_register8` | `build/waveform.vcd` |
+| `tb_accumulator` | `build/accumulator.vcd` |
+| `tb_multiplier` | `build/multiplier.vcd` |
+
+## Git workflow
+
+One functional block per commit, after its simulation passes. The commit contains that block's RTL, testbench, Makefile changes, and the docs that describe it. Documentation that covers the whole tree, including this setup, is its own commit. Unrelated files stay out of the commit.
+
+## Course backend
+
+EECE 7353 provides Cadence for synthesis, timing analysis, place-and-route, and physical verification. The intended process is SkyWater SKY130 (130 nm) through Tiny Tapeout. PDK availability in the course environment is still to be confirmed. The final design has to fit the area and I/O limits of the Tiny Tapeout shuttle that is actually used. Those limits are not recorded here until that shuttle is chosen. No synthesis or place-and-route flow is set up in this repository yet.
