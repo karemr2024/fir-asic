@@ -2,7 +2,9 @@
 
 File: `tb/tb_multiplier.sv`
 
-Self-checking test for [`multiplier`](../rtl_docs/multiplier.md). Each case drives `a` and `b`, waits 1 ns, and `$fatal`s if `product` is not the expected signed value. A passing run prints one `PASS` line per case and then `ALL MULTIPLIER TESTS PASSED`.
+Self-checking test for the default [`multiplier`](../rtl_docs/multiplier.md), `W_S=8` and `W_H=8`. Each case drives `a` and `b`, waits 1 ns, and `$fatal`s if `product` is not the expected signed value. A passing run prints one `PASS` line per case and then `ALL MULTIPLIER TESTS PASSED`.
+
+Other widths are in [tb_multiplier_cfg](tb_multiplier_cfg.md).
 
 This is the pattern later benches should follow. The register and accumulator benches are still smoke tests.
 

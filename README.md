@@ -12,7 +12,7 @@ The tree holds nine reduced-width blocks. They use signed integer arithmetic whe
 | --- | --- | --- | --- |
 | `register8` | `rtl/register8.sv` | 8-bit register, synchronous reset, clock enable | Smoke test. Waveform only. |
 | `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
-| `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. `make test-multiplier`. |
+| `multiplier` | `rtl/multiplier.sv` | Signed multiply. Defaults `W_S=8`, `W_H=8`, product `W_S+W_H` | Self-checking. `make test-multiplier`, `make test-multiplier-cfg`. |
 | `mac` | `rtl/mac.sv` | Signed 8 x 8 product accumulated into 32 bits | Self-checking. `make test-mac`. |
 | `sample_history` | `rtl/sample_history.sv` | 4 signed 8-bit taps. Tap 0 is the newest sample | Self-checking. `make test-sample-history`. |
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | 4 signed 8-bit coefficients, one write port and one read port | Self-checking. `make test-coefficient-bank`. |

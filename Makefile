@@ -44,6 +44,30 @@ test-multiplier: $(BUILD_DIR)/multiplier_sim
 wave-multiplier: test-multiplier
 	$(VIEWER) $(BUILD_DIR)/multiplier.vcd
 
+# $(1)=W_S $(2)=W_H $(3)=tag
+define MULT_CFG_RULE
+$(BUILD_DIR)/tb_multiplier_$(3).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_multiplier_$(3);' \
+	  '  tb_multiplier_cfg #(.W_S($(1)), .W_H($(2))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/multiplier_$(3)_sim: $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_multiplier_cfg.sv $(BUILD_DIR)/tb_multiplier_$(3).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_multiplier_$(3) -o $$@ $$^
+
+test-multiplier-$(3): $(BUILD_DIR)/multiplier_$(3)_sim
+	cd $(BUILD_DIR) && $(VVP) multiplier_$(3)_sim
+
+PARAM_TESTS += test-multiplier-$(3)
+endef
+
+$(eval $(call MULT_CFG_RULE,8,8,w8))
+$(eval $(call MULT_CFG_RULE,16,16,w16))
+$(eval $(call MULT_CFG_RULE,8,16,w8x16))
+
+test-multiplier-cfg: test-multiplier-w8 test-multiplier-w16 test-multiplier-w8x16
+
 # MAC simulation
 $(BUILD_DIR)/mac_sim: $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_mac.sv
 	mkdir -p $(BUILD_DIR)
@@ -122,7 +146,7 @@ wave-fir-top: test-fir-top
         test-coefficient-bank wave-coefficient-bank \
         test-fir-datapath wave-fir-datapath \
         test-fir-controller wave-fir-controller \
-        test-fir-top wave-fir-top clean
+        test-fir-top wave-fir-top test-multiplier-cfg clean
 
 help:
 	@echo "Available commands:"
@@ -130,8 +154,9 @@ help:
 	@echo "  make wave-register          - Open register waveform in Surfer"
 	@echo "  make test-accumulator       - Simulate accumulator"
 	@echo "  make wave-accumulator       - View accumulator waveform"
-	@echo "  make test-multiplier        - Simulate multiplier"
+	@echo "  make test-multiplier        - Simulate default 8 x 8 multiplier"
 	@echo "  make wave-multiplier        - View multiplier waveform"
+	@echo "  make test-multiplier-cfg   - Multiplier widths 8, 16, and 8x16"
 	@echo "  make test-mac               - Simulate MAC datapath"
 	@echo "  make wave-mac               - View MAC waveform"
 	@echo "  make test-sample-history    - Simulate sample history"
