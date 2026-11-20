@@ -32,4 +32,4 @@ Bank order in the table is coefficient 0, 1, 2, 3.
 | Overwrite | address 3 = -128 | -128, 127, 30, -128 |
 | Reset | `rst` 1, `coeff_we` 1, address 1, data 7 | 0, 0, 0, 0 |
 
-The hold step is the one that must ignore 127. The overwrites check that only the addressed entry changes. -128 and 127 are the signed 8-bit extremes. The bench does not walk this bank together with `sample_history` or `mac`.
+The hold step is the one that must ignore 127. The overwrites check that only the addressed entry changes. -128 and 127 are the signed 8-bit extremes. Other depths and the non-power-of-two address guard are in [tb_coefficient_bank_cfg](tb_coefficient_bank_cfg.md).

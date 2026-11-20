@@ -1,35 +1,41 @@
-module coefficient_bank (
-    input  logic               clk,
-    input  logic               rst,
-    input  logic               coeff_we,
-    input  logic        [1:0]  coeff_addr,
-    input  logic signed [7:0]  coeff_in,
-    input  logic        [1:0]  tap_idx,
-    output logic signed [7:0]  coeff_out
+module coefficient_bank #(
+    parameter int N = 4,
+    parameter int W_H = 8,
+    localparam int ADDR_W = (N <= 1) ? 1 : $clog2(N)
+) (
+    input  logic                          clk,
+    input  logic                          rst,
+    input  logic                          coeff_we,
+    input  logic [ADDR_W-1:0]             coeff_addr,
+    input  logic signed [W_H-1:0]         coeff_in,
+    input  logic [ADDR_W-1:0]             tap_idx,
+    output logic signed [W_H-1:0]         coeff_out
 );
 
-    // Four 8-bit coefficients for the prototype. The proposed bank is
-    // 64 coefficients of 16 bits, loaded from outside the chip.
     // coeff_addr is the write port. tap_idx is the combinational read port.
-    logic signed [7:0] coeffs [0:3];
+    logic signed [W_H-1:0] coeffs [0:N-1];
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            coeffs[0] <= 8'sd0;
-            coeffs[1] <= 8'sd0;
-            coeffs[2] <= 8'sd0;
-            coeffs[3] <= 8'sd0;
-        end else if (coeff_we) begin
-            case (coeff_addr)
-                2'd0: coeffs[0] <= coeff_in;
-                2'd1: coeffs[1] <= coeff_in;
-                2'd2: coeffs[2] <= coeff_in;
-                2'd3: coeffs[3] <= coeff_in;
-                default: ;
-            endcase
+            for (int i = 0; i < N; i++)
+                coeffs[i] <= '0;
+        end else if (coeff_we && int'(coeff_addr) < N) begin
+            coeffs[coeff_addr] <= coeff_in;
         end
     end
 
-    assign coeff_out = coeffs[tap_idx];
+    // Codes at or above N exist when N is not a power of two. They are not entries.
+    always_comb begin
+        coeff_out = '0;
+        if (int'(tap_idx) < N)
+            coeff_out = coeffs[tap_idx];
+    end
+
+    initial begin
+        if (N < 1)
+            $fatal(1, "coefficient_bank N must be >= 1, got %0d", N);
+        if (W_H < 1)
+            $fatal(1, "coefficient_bank W_H must be >= 1, got %0d", W_H);
+    end
 
 endmodule

@@ -156,6 +156,34 @@ test-sample-history: $(BUILD_DIR)/sample_history_sim
 wave-sample-history: test-sample-history
 	$(VIEWER) $(BUILD_DIR)/sample_history.vcd
 
+# $(1)=N $(2)=W_H $(3)=tag
+define COEFF_CFG_RULE
+$(BUILD_DIR)/tb_coeff_$(3).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_coeff_$(3);' \
+	  '  tb_coefficient_bank_cfg #(.N($(1)), .W_H($(2))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/coeff_$(3)_sim: $(RTL_DIR)/coefficient_bank.sv $(TB_DIR)/tb_coefficient_bank_cfg.sv $(BUILD_DIR)/tb_coeff_$(3).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_coeff_$(3) -o $$@ $$^
+
+test-coefficient-bank-$(3): $(BUILD_DIR)/coeff_$(3)_sim
+	cd $(BUILD_DIR) && $(VVP) coeff_$(3)_sim
+
+PARAM_TESTS += test-coefficient-bank-$(3)
+endef
+
+$(eval $(call COEFF_CFG_RULE,4,8,n4w8))
+$(eval $(call COEFF_CFG_RULE,8,8,n8w8))
+$(eval $(call COEFF_CFG_RULE,16,16,n16w16))
+$(eval $(call COEFF_CFG_RULE,64,16,n64w16))
+$(eval $(call COEFF_CFG_RULE,6,8,n6w8))
+
+test-coefficient-bank-cfg: test-coefficient-bank-n4w8 test-coefficient-bank-n8w8 \
+        test-coefficient-bank-n16w16 test-coefficient-bank-n64w16 \
+        test-coefficient-bank-n6w8
+
 # Coefficient-bank simulation
 $(BUILD_DIR)/coefficient_bank_sim: $(RTL_DIR)/coefficient_bank.sv $(TB_DIR)/tb_coefficient_bank.sv
 	mkdir -p $(BUILD_DIR)
@@ -209,7 +237,7 @@ wave-fir-top: test-fir-top
 .PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
         test-multiplier wave-multiplier test-mac wave-mac \
         test-sample-history wave-sample-history test-sample-history-cfg \
-        test-coefficient-bank wave-coefficient-bank \
+        test-coefficient-bank wave-coefficient-bank test-coefficient-bank-cfg \
         test-fir-datapath wave-fir-datapath \
         test-fir-controller wave-fir-controller \
         test-fir-top wave-fir-top test-multiplier-cfg test-mac-cfg \
@@ -231,7 +259,8 @@ help:
 	@echo "  make test-sample-history    - Simulate default 4-tap 8-bit history"
 	@echo "  make test-sample-history-cfg - History N=4/8/16/64 and N=6"
 	@echo "  make wave-sample-history    - View sample-history waveform"
-	@echo "  make test-coefficient-bank  - Simulate coefficient bank"
+	@echo "  make test-coefficient-bank  - Simulate default 4-entry 8-bit bank"
+	@echo "  make test-coefficient-bank-cfg - Bank N=4/8/16/64 and N=6"
 	@echo "  make wave-coefficient-bank  - View coefficient-bank waveform"
 	@echo "  make test-fir-datapath      - Simulate 4-tap FIR datapath"
 	@echo "  make wave-fir-datapath      - View FIR datapath waveform"
