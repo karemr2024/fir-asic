@@ -12,9 +12,7 @@ The tree holds three reduced-width blocks. They use signed integer arithmetic wh
 | --- | --- | --- | --- |
 | `register8` | `rtl/register8.sv` | 8-bit register, synchronous reset, clock enable | Smoke test. Waveform only. |
 | `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
-| `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. Not yet a `make` target. |
-
-`register8` and `accumulator` are on `main`. `multiplier` is in the working tree and has been simulated; it is the next functional commit, together with its testbench and Makefile target.
+| `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. `make test-multiplier`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
@@ -65,21 +63,15 @@ make wave-register
 make test-accumulator
 make wave-accumulator
 
+make test-multiplier
+make wave-multiplier
+
 make clean
 ```
 
-`make wave` is an alias for `make wave-register`. `make help` prints the same targets.
+`make wave` is an alias for `make wave-register`. `make help` prints the targets above.
 
-The multiplier has no Makefile rule yet. This command matches the other benches and is what the multiplier note refers to:
-
-```sh
-mkdir -p build
-iverilog -g2012 -Wall -s tb_multiplier -o build/multiplier_sim \
-    rtl/multiplier.sv tb/tb_multiplier.sv
-cd build && vvp multiplier_sim
-```
-
-That run prints `ALL MULTIPLIER TESTS PASSED`. Icarus also warns that `multiplier` has no explicit time unit. The testbench supplies `` `timescale 1ns/1ps ``. The warning is recorded in the multiplier note and is not treated as a functional failure.
+`make test-multiplier` prints `ALL MULTIPLIER TESTS PASSED`. Icarus also warns that `multiplier` has no explicit time unit. The testbench supplies `` `timescale 1ns/1ps ``. The warning is recorded in the multiplier note and is not treated as a functional failure.
 
 VCD names, written under `build/` because `vvp` is started there:
 

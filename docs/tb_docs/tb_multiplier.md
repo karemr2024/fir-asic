@@ -8,13 +8,9 @@ This is the pattern later benches should follow. The register and accumulator be
 
 ## Run
 
-No Makefile target yet:
-
 ```sh
-mkdir -p build
-iverilog -g2012 -Wall -s tb_multiplier -o build/multiplier_sim \
-    rtl/multiplier.sv tb/tb_multiplier.sv
-cd build && vvp multiplier_sim
+make test-multiplier
+make wave-multiplier
 ```
 
 The dump is `build/multiplier.vcd`. `` `timescale `` is `1ns/1ps`. The RTL module itself has no timescale; Icarus prints a warning and the checks still run. The 1 ns settle delay is enough for this continuous assignment.

@@ -2,7 +2,7 @@
 
 File: `rtl/multiplier.sv`
 
-Combinational signed multiplier for the 8-bit prototype. The proposed multiplier is a 16 x 16 signed multiply with a 32-bit product. This module is not that operator, and it is not yet wired into the Makefile.
+Combinational signed multiplier for the 8-bit prototype. The proposed multiplier is a 16 x 16 signed multiply with a 32-bit product. This module is not that operator.
 
 ## Ports
 
@@ -29,13 +29,11 @@ The module has no `` `timescale ``. Icarus Verilog warns about that when the tes
 
 ## Verification
 
-[tb_multiplier](../tb_docs/tb_multiplier.md) is self-checking. There is no `make` target yet. Compile and run:
+[tb_multiplier](../tb_docs/tb_multiplier.md) is self-checking.
 
 ```sh
-mkdir -p build
-iverilog -g2012 -Wall -s tb_multiplier -o build/multiplier_sim \
-    rtl/multiplier.sv tb/tb_multiplier.sv
-cd build && vvp multiplier_sim
+make test-multiplier
+make wave-multiplier
 ```
 
-A passing run ends with `ALL MULTIPLIER TESTS PASSED`. The Makefile rule belongs in the commit that adds this block, not in the documentation commit.
+A passing run ends with `ALL MULTIPLIER TESTS PASSED`.

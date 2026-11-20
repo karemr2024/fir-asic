@@ -33,16 +33,30 @@ test-accumulator: $(BUILD_DIR)/accumulator_sim
 wave-accumulator: test-accumulator
 	$(VIEWER) $(BUILD_DIR)/accumulator.vcd
 
-.PHONY: help test-register wave-register wave test-accumulator wave-accumulator clean
+# Multiplier simulation
+$(BUILD_DIR)/multiplier_sim: $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_multiplier.sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_multiplier -o $@ $^
+
+test-multiplier: $(BUILD_DIR)/multiplier_sim
+	cd $(BUILD_DIR) && $(VVP) multiplier_sim
+
+wave-multiplier: test-multiplier
+	$(VIEWER) $(BUILD_DIR)/multiplier.vcd
+
+.PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
+        test-multiplier wave-multiplier clean
 
 help:
 	@echo "Available commands:"
-	@echo "  make test-register  - Compile and simulate register"
-	@echo "  make wave-register  - Open register waveform in Surfer"
-	@echo "  make clean          - Remove generated simulation files"
-	@echo "  make test-accumulator - Simulate accumulator"
-	@echo "  make wave-accumulator - View accumulator waveform"
-	@echo "  make wave           - Simulate and open waveform in Surfer"
+	@echo "  make test-register      - Compile and simulate register"
+	@echo "  make wave-register      - Open register waveform in Surfer"
+	@echo "  make test-accumulator   - Simulate accumulator"
+	@echo "  make wave-accumulator   - View accumulator waveform"
+	@echo "  make test-multiplier    - Simulate multiplier"
+	@echo "  make wave-multiplier    - View multiplier waveform"
+	@echo "  make wave               - Alias for make wave-register"
+	@echo "  make clean              - Remove generated simulation files"
 
 test-register: $(BUILD_DIR)/register8_sim
 	cd $(BUILD_DIR) && $(VVP) register8_sim
