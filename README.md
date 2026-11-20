@@ -6,7 +6,7 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier` and `mac` take elaboration-time widths. The memories, controller, and top are still the fixed 4-tap, 8-bit prototype.
+The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier`, `mac`, and `sample_history` take elaboration-time parameters. The coefficient bank, controller, and top are still the fixed 4-tap, 8-bit prototype.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ The tree holds nine blocks. They use signed integer arithmetic where the operati
 | `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
 | `multiplier` | `rtl/multiplier.sv` | Signed multiply. Defaults `W_S=8`, `W_H=8`, product `W_S+W_H` | Self-checking. `make test-multiplier`, `make test-multiplier-cfg`. |
 | `mac` | `rtl/mac.sv` | Signed product into `ACC_W = W_S+W_H+$clog2(N)` (18 at the defaults). `ACC_W` can be overridden | Self-checking. `make test-mac`, `make test-mac-cfg`. |
-| `sample_history` | `rtl/sample_history.sv` | 4 signed 8-bit taps. Tap 0 is the newest sample | Self-checking. `make test-sample-history`. |
+| `sample_history` | `rtl/sample_history.sv` | `N` signed taps of width `W_S`. Defaults 4 and 8. Tap 0 is newest. Address width is `max(1, clog2(N))` | Self-checking. `make test-sample-history`, `make test-sample-history-cfg`. |
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | 4 signed 8-bit coefficients, one write port and one read port | Self-checking. `make test-coefficient-bank`. |
 | `fir_datapath` | `rtl/fir_datapath.sv` | 4-tap memories and MAC. No FSM in this module | Self-checking. `make test-fir-datapath`. |
 | `fir_controller` | `rtl/fir_controller.sv` | IDLE, CLEAR, four MAC cycles, one-cycle done | Self-checking. `make test-fir-controller`. |
@@ -77,6 +77,7 @@ make test-mac-cfg
 make wave-mac
 
 make test-sample-history
+make test-sample-history-cfg
 make wave-sample-history
 
 make test-coefficient-bank

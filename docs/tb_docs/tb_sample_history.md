@@ -30,4 +30,4 @@ Tap order in the table is newest first: tap 0, tap 1, tap 2, tap 3.
 | Shift | -128 | -128, -40, 30, -20 |
 | Reset | `rst` 1, `sample_en` 1, `sample_in` 7 | 0, 0, 0, 0 |
 
-The hold step is the one that must ignore 127. The following shift checks that 10 has fallen out of a full buffer. -128 is the most negative signed 8-bit value. The bench does not fill the history and then walk a dot product against `mac`.
+The hold step is the one that must ignore 127. The following shift checks that 10 has fallen out of a full buffer. -128 is the most negative signed 8-bit value. Other depths and the non-power-of-two address guard are in [tb_sample_history_cfg](tb_sample_history_cfg.md).

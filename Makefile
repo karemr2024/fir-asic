@@ -117,6 +117,34 @@ test-mac: $(BUILD_DIR)/mac_sim
 wave-mac: test-mac
 	$(VIEWER) $(BUILD_DIR)/mac.vcd
 
+# $(1)=N $(2)=W_S $(3)=tag
+define HIST_CFG_RULE
+$(BUILD_DIR)/tb_hist_$(3).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_hist_$(3);' \
+	  '  tb_sample_history_cfg #(.N($(1)), .W_S($(2))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/hist_$(3)_sim: $(RTL_DIR)/sample_history.sv $(TB_DIR)/tb_sample_history_cfg.sv $(BUILD_DIR)/tb_hist_$(3).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_hist_$(3) -o $$@ $$^
+
+test-sample-history-$(3): $(BUILD_DIR)/hist_$(3)_sim
+	cd $(BUILD_DIR) && $(VVP) hist_$(3)_sim
+
+PARAM_TESTS += test-sample-history-$(3)
+endef
+
+$(eval $(call HIST_CFG_RULE,4,8,n4w8))
+$(eval $(call HIST_CFG_RULE,8,8,n8w8))
+$(eval $(call HIST_CFG_RULE,16,16,n16w16))
+$(eval $(call HIST_CFG_RULE,64,16,n64w16))
+$(eval $(call HIST_CFG_RULE,6,8,n6w8))
+
+test-sample-history-cfg: test-sample-history-n4w8 test-sample-history-n8w8 \
+        test-sample-history-n16w16 test-sample-history-n64w16 \
+        test-sample-history-n6w8
+
 # Sample-history simulation
 $(BUILD_DIR)/sample_history_sim: $(RTL_DIR)/sample_history.sv $(TB_DIR)/tb_sample_history.sv
 	mkdir -p $(BUILD_DIR)
@@ -180,7 +208,7 @@ wave-fir-top: test-fir-top
 
 .PHONY: help test-register wave-register wave test-accumulator wave-accumulator \
         test-multiplier wave-multiplier test-mac wave-mac \
-        test-sample-history wave-sample-history \
+        test-sample-history wave-sample-history test-sample-history-cfg \
         test-coefficient-bank wave-coefficient-bank \
         test-fir-datapath wave-fir-datapath \
         test-fir-controller wave-fir-controller \
@@ -200,7 +228,8 @@ help:
 	@echo "  make test-mac               - Simulate default MAC (N=4, W=8, ACC_W=18)"
 	@echo "  make test-mac-cfg           - MAC configs N=4/8/16/64 plus ACC_W=32"
 	@echo "  make wave-mac               - View MAC waveform"
-	@echo "  make test-sample-history    - Simulate sample history"
+	@echo "  make test-sample-history    - Simulate default 4-tap 8-bit history"
+	@echo "  make test-sample-history-cfg - History N=4/8/16/64 and N=6"
 	@echo "  make wave-sample-history    - View sample-history waveform"
 	@echo "  make test-coefficient-bank  - Simulate coefficient bank"
 	@echo "  make wave-coefficient-bank  - View coefficient-bank waveform"
