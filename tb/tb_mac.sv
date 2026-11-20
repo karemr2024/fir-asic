@@ -6,10 +6,13 @@ module tb_mac;
     logic rst = 1;
     logic clear = 0;
     logic en = 0;
+    // Default mac width is W_S + W_H + $clog2(N) = 18, not the old fixed 32.
+    localparam int ACC_W = 8 + 8 + $clog2(4);
+
     logic signed [7:0] sample = 0;
     logic signed [7:0] coeff = 0;
     wire signed [15:0] product;
-    wire signed [31:0] acc;
+    wire signed [ACC_W-1:0] acc;
 
     mac dut (
         .clk(clk),
@@ -30,7 +33,7 @@ module tb_mac;
         input logic signed [7:0] sample_i,
         input logic signed [7:0] coeff_i,
         input logic signed [15:0] exp_product,
-        input logic signed [31:0] exp_acc
+        input logic signed [ACC_W-1:0] exp_acc
     );
         @(negedge clk);
         clear = clear_i;

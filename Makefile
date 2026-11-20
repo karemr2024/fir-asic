@@ -68,6 +68,44 @@ $(eval $(call MULT_CFG_RULE,8,16,w8x16))
 
 test-multiplier-cfg: test-multiplier-w8 test-multiplier-w16 test-multiplier-w8x16
 
+# $(1)=N $(2)=W $(3)=tag. ACC_W stays at the module default.
+define MAC_CFG_RULE
+$(BUILD_DIR)/tb_mac_$(3).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_mac_$(3);' \
+	  '  tb_mac_cfg #(.N($(1)), .W_S($(2)), .W_H($(2))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/mac_$(3)_sim: $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_mac_cfg.sv $(BUILD_DIR)/tb_mac_$(3).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_mac_$(3) -o $$@ $$^
+
+test-mac-$(3): $(BUILD_DIR)/mac_$(3)_sim
+	cd $(BUILD_DIR) && $(VVP) mac_$(3)_sim
+
+PARAM_TESTS += test-mac-$(3)
+endef
+
+$(eval $(call MAC_CFG_RULE,4,8,n4w8))
+$(eval $(call MAC_CFG_RULE,8,8,n8w8))
+$(eval $(call MAC_CFG_RULE,16,16,n16w16))
+$(eval $(call MAC_CFG_RULE,64,16,n64w16))
+
+$(BUILD_DIR)/tb_mac_n4w8_acc32.sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_mac_n4w8_acc32;' \
+	  '  tb_mac_cfg #(.N(4), .W_S(8), .W_H(8), .ACC_W(32)) u();' \
+	  'endmodule' > $@
+
+$(BUILD_DIR)/mac_n4w8_acc32_sim: $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_mac_cfg.sv $(BUILD_DIR)/tb_mac_n4w8_acc32.sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_mac_n4w8_acc32 -o $@ $^
+
+test-mac-n4w8-acc32: $(BUILD_DIR)/mac_n4w8_acc32_sim
+	cd $(BUILD_DIR) && $(VVP) mac_n4w8_acc32_sim
+
+test-mac-cfg: test-mac-n4w8 test-mac-n8w8 test-mac-n16w16 test-mac-n64w16 test-mac-n4w8-acc32
+
 # MAC simulation
 $(BUILD_DIR)/mac_sim: $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv $(TB_DIR)/tb_mac.sv
 	mkdir -p $(BUILD_DIR)
@@ -146,7 +184,9 @@ wave-fir-top: test-fir-top
         test-coefficient-bank wave-coefficient-bank \
         test-fir-datapath wave-fir-datapath \
         test-fir-controller wave-fir-controller \
-        test-fir-top wave-fir-top test-multiplier-cfg clean
+        test-fir-top wave-fir-top test-multiplier-cfg test-mac-cfg \
+        test-mac-n4w8 test-mac-n8w8 test-mac-n16w16 test-mac-n64w16 \
+        test-mac-n4w8-acc32 clean
 
 help:
 	@echo "Available commands:"
@@ -157,7 +197,8 @@ help:
 	@echo "  make test-multiplier        - Simulate default 8 x 8 multiplier"
 	@echo "  make wave-multiplier        - View multiplier waveform"
 	@echo "  make test-multiplier-cfg   - Multiplier widths 8, 16, and 8x16"
-	@echo "  make test-mac               - Simulate MAC datapath"
+	@echo "  make test-mac               - Simulate default MAC (N=4, W=8, ACC_W=18)"
+	@echo "  make test-mac-cfg           - MAC configs N=4/8/16/64 plus ACC_W=32"
 	@echo "  make wave-mac               - View MAC waveform"
 	@echo "  make test-sample-history    - Simulate sample history"
 	@echo "  make wave-sample-history    - View sample-history waveform"

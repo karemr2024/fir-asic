@@ -30,4 +30,4 @@ The dump is `build/mac.vcd`. `` `timescale `` is `1ns/1ps`. Icarus warns that `m
 
 The final cycle asserts `rst` with `en` set and `sample * coeff = 81`. `product` must stay 81 and `acc` must become 0. `rst` therefore beats `en`, and reset does not gate the multiplier.
 
-The bench does not sweep every operand pair, and it does not run long enough to wrap the 32-bit sum.
+The accumulator wire is the default width `8 + 8 + $clog2(4) = 18`. The same numeric expects are used. 32768 fits in signed 18 bits and still does not fit in signed 16 bits. The bench does not sweep every operand pair and does not wrap the 18-bit sum. Other widths are in [tb_mac_cfg](tb_mac_cfg.md).

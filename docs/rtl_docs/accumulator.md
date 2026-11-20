@@ -2,7 +2,7 @@
 
 File: `rtl/accumulator.sv`
 
-Signed accumulator for the 8-bit prototype. Each enabled cycle adds an 8-bit signed input to a 16-bit signed running sum. It does not multiply. [`mac`](mac.md) accumulates 16-bit products in its own 32-bit register and does not instantiate this module. The proposed accumulator is 40 bits wide and saturates only at the output scaler, which does not exist yet.
+Signed accumulator for the 8-bit prototype. Each enabled cycle adds an 8-bit signed input to a 16-bit signed running sum. It does not multiply. [`mac`](mac.md) accumulates full products in its own register, sized by `W_S + W_H + $clog2(N)`, and does not instantiate this module. The proposed accumulator is 40 bits wide and saturates only at the output scaler, which does not exist yet.
 
 ## Ports
 

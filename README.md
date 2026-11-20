@@ -6,14 +6,14 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds nine reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
+The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier` and `mac` take elaboration-time widths. The memories, controller, and top are still the fixed 4-tap, 8-bit prototype.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
 | `register8` | `rtl/register8.sv` | 8-bit register, synchronous reset, clock enable | Smoke test. Waveform only. |
 | `accumulator` | `rtl/accumulator.sv` | Signed 8-bit input added into a signed 16-bit accumulator | Smoke test. Waveform only. |
 | `multiplier` | `rtl/multiplier.sv` | Signed multiply. Defaults `W_S=8`, `W_H=8`, product `W_S+W_H` | Self-checking. `make test-multiplier`, `make test-multiplier-cfg`. |
-| `mac` | `rtl/mac.sv` | Signed 8 x 8 product accumulated into 32 bits | Self-checking. `make test-mac`. |
+| `mac` | `rtl/mac.sv` | Signed product into `ACC_W = W_S+W_H+$clog2(N)` (18 at the defaults). `ACC_W` can be overridden | Self-checking. `make test-mac`, `make test-mac-cfg`. |
 | `sample_history` | `rtl/sample_history.sv` | 4 signed 8-bit taps. Tap 0 is the newest sample | Self-checking. `make test-sample-history`. |
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | 4 signed 8-bit coefficients, one write port and one read port | Self-checking. `make test-coefficient-bank`. |
 | `fir_datapath` | `rtl/fir_datapath.sv` | 4-tap memories and MAC. No FSM in this module | Self-checking. `make test-fir-datapath`. |
@@ -22,7 +22,7 @@ The tree holds nine reduced-width blocks. They use signed integer arithmetic whe
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through 3, and a one-cycle `done`. `sample_history` is the prototype of the 64-tap buffer. `coefficient_bank` is the prototype of the 64 x 16-bit coefficient memory. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
+Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through 3, and a one-cycle `done`. `sample_history` is the prototype of the 64-tap buffer. `coefficient_bank` is the prototype of the 64 x 16-bit coefficient memory. The standalone `accumulator` is not the MAC sum. `mac` keeps its own sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products. The default width is the formula above, which is 18 bits for the current 4-tap prototype. 32 bits and the proposed 40 bits are wider overrides, not the default.
 
 ## Proposed specification
 
@@ -73,6 +73,7 @@ make test-multiplier
 make wave-multiplier
 
 make test-mac
+make test-mac-cfg
 make wave-mac
 
 make test-sample-history
