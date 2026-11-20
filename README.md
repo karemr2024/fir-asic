@@ -6,7 +6,7 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier`, `mac`, `sample_history`, `coefficient_bank`, `fir_controller`, and `fir_datapath` take elaboration-time parameters. `fir_top` is still the fixed 4-tap prototype and still pads the 18-bit accumulator onto a 32-bit port.
+The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `register8` and the standalone `accumulator` stay fixed width. The FIR path is parameterized at elaboration. Defaults are `N=4`, `W_S=8`, and `W_H=8`.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
@@ -18,15 +18,15 @@ The tree holds nine blocks. They use signed integer arithmetic where the operati
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | `N` signed coefficients of width `W_H`. Defaults 4 and 8. Write address and read index are separate | Self-checking. `make test-coefficient-bank`, `make test-coefficient-bank-cfg`. |
 | `fir_datapath` | `rtl/fir_datapath.sv` | Memories and MAC. Parameters `N`, `W_S`, `W_H`, `ACC_W`. No FSM | Self-checking. `make test-fir-datapath`, `make test-fir-datapath-cfg`. |
 | `fir_controller` | `rtl/fir_controller.sv` | IDLE, CLEAR, taps 0 through `N-1`, one-cycle done. Default `N=4` | Self-checking. `make test-fir-controller`, `make test-fir-controller-cfg`. |
-| `fir_top` | `rtl/fir_top.sv` | Controller drives the 4-tap datapath. Loads stay outside | Self-checking. `make test-fir-top`. |
+| `fir_top` | `rtl/fir_top.sv` | Controller drives the datapath. Parameters `N`, `W_S`, `W_H`, `ACC_W`. Loads stay outside | Self-checking. `make test-fir-top`, `make test-fir-top-cfg`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through `N-1`, and a one-cycle `done`. The datapath passes those parameters through. `fir_top` still instantiates the defaults, so the connected accelerator is 4 taps of 8 bits. The standalone `accumulator` is not the MAC sum. `mac` keeps its own sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products. The default width is the formula above, which is 18 bits for the current 4-tap prototype. 32 bits and the proposed 40 bits are wider overrides, not the default.
+Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through `N-1`, and a one-cycle `done`. The standalone `accumulator` is not the MAC sum. `mac` keeps its own sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
 
 ## Proposed specification
 
-These numbers are the target configuration. The multiplier, MAC, memories, controller, and datapath already take the widths and the tap count. The connected top does not yet.
+These numbers are a configuration of `fir_top`, not a separate datapath. `N=64`, `W_S=16`, `W_H=16` elaborates the connected accelerator. The formula accumulator for that configuration is 38 bits. The 40-bit width below is an `ACC_W` override and is simulated. Scaling, rounding, saturation, streaming, and Q1.15 are still absent.
 
 | Parameter | Proposed target |
 | --- | --- |
@@ -45,7 +45,33 @@ These numbers are the target configuration. The multiplier, MAC, memories, contr
 
 At 48 kHz and 50 MHz there are about 1042 clock cycles per audio sample. A 64-tap MAC uses a small fraction of that. A 64-tap impulse response is about 1.33 ms, which is a short effect, not a full reverb. ADC, DAC, and coefficient-file handling stay off chip.
 
-The 16-bit datapath may use Q1.15. That format is not chosen. Output scaling, rounding, saturation, and coefficient normalization stay open until the full-width datapath is designed. The 8-bit prototype stays in signed integers and does not encode a fractional format.
+The 16-bit datapath may use Q1.15. That format is not chosen. Output scaling, rounding, saturation, and coefficient normalization stay open. Every parameterized configuration stays in signed integers and does not encode a fractional format.
+
+## Parameters
+
+Parameters are fixed when the instance is elaborated. A synthesis run sets them on `fir_top`. There is no synthesis script in this tree yet.
+
+| Name | Default | Where it is used |
+| --- | --- | --- |
+| `N` | 4 | Tap count in the memories, controller, MAC width, datapath, and top |
+| `W_S` | 8 | Sample width |
+| `W_H` | 8 | Coefficient width |
+| `ACC_W` | `W_S + W_H + $clog2(N)` | Accumulator. Optional override, never narrower than the formula in simulation |
+
+Derived widths, not separate overrides:
+
+- Product width is `W_S + W_H`.
+- Tap-address width is `(N <= 1) ? 1 : $clog2(N)`, which is `max(1, clog2(N))`.
+- The controller's last tap is `N-1`, not the all-ones address.
+- A memory read at an index `>= N` returns 0. A coefficient write to such an index is ignored.
+
+`N` must be at least 1. `N=6` is in the regression so a non-power-of-two depth is not only a power-of-two special case. The four required configurations are `(N=4, W=8)`, `(N=8, W=8)`, `(N=16, W=16)`, and `(N=64, W=16)`, with `W_S = W_H = W`.
+
+```systemverilog
+fir_top #(.N(64), .W_S(16), .W_H(16), .ACC_W(40)) u_fir (/* ports */);
+```
+
+This Icarus build does not take a `-P` parameter flag. `make test-fir-top-n64w16` and the other config targets write a one-line wrapper under `build/` and compile that. `make test-regression` runs every original bench and every config.
 
 ## Repository layout
 
@@ -93,8 +119,10 @@ make test-fir-controller-cfg
 make wave-fir-controller
 
 make test-fir-top
+make test-fir-top-cfg
 make wave-fir-top
 
+make test-regression
 make clean
 ```
 

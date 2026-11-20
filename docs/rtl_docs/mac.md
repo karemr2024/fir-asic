@@ -49,7 +49,7 @@ On each rising edge of `clk`:
 
 ## Current connection
 
-[`fir_datapath`](fir_datapath.md) still instantiates `mac` with defaults and drives a 32-bit `acc` port. Icarus sign-extends the 18-bit sum onto that port and warns about the padding. Existing 4-tap vectors fit in 18 bits, so the numeric results are unchanged. The datapath port width is updated when that module is parameterized.
+[`fir_datapath`](fir_datapath.md) and [`fir_top`](fir_top.md) pass `W_S`, `W_H`, `N`, and `ACC_W` into this module. The default connected accelerator is still `N=4`, `W_S=8`, `W_H=8`, `ACC_W=18`.
 
 ## Out of scope
 

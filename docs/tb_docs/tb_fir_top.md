@@ -52,4 +52,4 @@ Newest sample first, the products are \(1 \times 1\), \(2 \times -1\), \(3 \time
 
 The 0 on tap 0 shows the clear removed the previous 20. The final -2 is not \(20 + (-2)\). The two runs are separate sums.
 
-The bench does not cover a held `start`, a negative sample value other than this coefficient set, or output saturation.
+The accumulator wire is the default width, 18 bits. The same numeric expects are used. Other depths, a software reference, and `ACC_W=40` are in [tb_fir_top_cfg](tb_fir_top_cfg.md). The bench does not cover a held `start` or output saturation.

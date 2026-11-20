@@ -6,7 +6,7 @@ Manually controlled datapath. It connects [`sample_history`](sample_history.md),
 
 Defaults are `N=4`, `W_S=8`, `W_H=8`, and `ACC_W = W_S + W_H + $clog2(N)` (18). `ADDR_W` is the same localparam as the memories, `(N <= 1) ? 1 : $clog2(N)`. A wider `ACC_W` is legal. A narrower one is rejected by `mac` at simulation time. This module does not scale or saturate the accumulator.
 
-`fir_top` still declares a 32-bit `acc` port. Icarus sign-extends this 18-bit sum onto that port and warns about the padding until `fir_top` is parameterized. The existing 4-tap vectors fit in 18 bits.
+`fir_top` passes `ACC_W` through, so the top-level sum is the same width as this port. The existing 4-tap vectors fit in the 18-bit default.
 
 ## Connections
 

@@ -2,6 +2,9 @@
 
 module tb_fir_top;
 
+    // Default accumulator width is 8+8+$clog2(4) = 18.
+    localparam int ACC_W = 8 + 8 + $clog2(4);
+
     logic clk = 0;
     logic rst = 1;
     logic start = 0;
@@ -15,7 +18,7 @@ module tb_fir_top;
     wire [1:0] tap_idx;
     wire mac_clear;
     wire mac_en;
-    wire signed [31:0] acc;
+    wire signed [ACC_W-1:0] acc;
 
     int mac_ops;
 
@@ -44,7 +47,7 @@ module tb_fir_top;
         input logic [1:0]         exp_tap,
         input logic               exp_busy,
         input logic               exp_done,
-        input logic signed [31:0] exp_acc
+        input logic signed [ACC_W-1:0] exp_acc
     );
         @(posedge clk);
         #1;
@@ -102,11 +105,11 @@ module tb_fir_top;
         input logic signed [7:0] s1,
         input logic signed [7:0] s2,
         input logic signed [7:0] s3,
-        input logic signed [31:0] acc_before_clear,
-        input logic signed [31:0] acc_tap0,
-        input logic signed [31:0] acc_tap1,
-        input logic signed [31:0] acc_tap2,
-        input logic signed [31:0] acc_final
+        input logic signed [ACC_W-1:0] acc_before_clear,
+        input logic signed [ACC_W-1:0] acc_tap0,
+        input logic signed [ACC_W-1:0] acc_tap1,
+        input logic signed [ACC_W-1:0] acc_tap2,
+        input logic signed [ACC_W-1:0] acc_final
     );
         write_coeff(2'd0, h0);
         write_coeff(2'd1, h1);
