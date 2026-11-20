@@ -25,4 +25,4 @@ The dump is `build/fir_controller.vcd`. `` `timescale `` is `1ns/1ps`.
 | Second convolution | `start` dropped during the new CLEAR | One more tap sequence and one more done pulse, then the controller stays idle |
 | Reset during MAC | `rst` 1 and `start` 1 at tap 1 | Next cycle is idle. Releasing reset with `start` 0 leaves it idle |
 
-`done` is checked low on the tap-3 cycle and high on exactly the following cycle. The held-start case is the defined busy behavior: `start` is not accepted in CLEAR, MAC, or DONE.
+`done` is checked low on the tap-3 cycle and high on exactly the following cycle. The held-start case is the defined busy behavior: `start` is not accepted in CLEAR, MAC, or DONE. Other depths, including `N=6` stopping at tap 5, are in [tb_fir_controller_cfg](tb_fir_controller_cfg.md).

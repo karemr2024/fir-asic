@@ -209,6 +209,33 @@ test-fir-datapath: $(BUILD_DIR)/fir_datapath_sim
 wave-fir-datapath: test-fir-datapath
 	$(VIEWER) $(BUILD_DIR)/fir_datapath.vcd
 
+# $(1)=N $(2)=tag
+define CTRL_CFG_RULE
+$(BUILD_DIR)/tb_ctrl_$(2).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_ctrl_$(2);' \
+	  '  tb_fir_controller_cfg #(.N($(1))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/ctrl_$(2)_sim: $(RTL_DIR)/fir_controller.sv $(TB_DIR)/tb_fir_controller_cfg.sv $(BUILD_DIR)/tb_ctrl_$(2).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_ctrl_$(2) -o $$@ $$^
+
+test-fir-controller-$(2): $(BUILD_DIR)/ctrl_$(2)_sim
+	cd $(BUILD_DIR) && $(VVP) ctrl_$(2)_sim
+
+PARAM_TESTS += test-fir-controller-$(2)
+endef
+
+$(eval $(call CTRL_CFG_RULE,4,n4))
+$(eval $(call CTRL_CFG_RULE,8,n8))
+$(eval $(call CTRL_CFG_RULE,16,n16))
+$(eval $(call CTRL_CFG_RULE,64,n64))
+$(eval $(call CTRL_CFG_RULE,6,n6))
+
+test-fir-controller-cfg: test-fir-controller-n4 test-fir-controller-n8 \
+        test-fir-controller-n16 test-fir-controller-n64 test-fir-controller-n6
+
 # FIR controller simulation
 $(BUILD_DIR)/fir_controller_sim: $(RTL_DIR)/fir_controller.sv $(TB_DIR)/tb_fir_controller.sv
 	mkdir -p $(BUILD_DIR)
@@ -239,7 +266,7 @@ wave-fir-top: test-fir-top
         test-sample-history wave-sample-history test-sample-history-cfg \
         test-coefficient-bank wave-coefficient-bank test-coefficient-bank-cfg \
         test-fir-datapath wave-fir-datapath \
-        test-fir-controller wave-fir-controller \
+        test-fir-controller wave-fir-controller test-fir-controller-cfg \
         test-fir-top wave-fir-top test-multiplier-cfg test-mac-cfg \
         test-mac-n4w8 test-mac-n8w8 test-mac-n16w16 test-mac-n64w16 \
         test-mac-n4w8-acc32 clean
@@ -264,7 +291,8 @@ help:
 	@echo "  make wave-coefficient-bank  - View coefficient-bank waveform"
 	@echo "  make test-fir-datapath      - Simulate 4-tap FIR datapath"
 	@echo "  make wave-fir-datapath      - View FIR datapath waveform"
-	@echo "  make test-fir-controller    - Simulate FIR controller"
+	@echo "  make test-fir-controller    - Simulate default 4-tap controller"
+	@echo "  make test-fir-controller-cfg - Controller N=4/8/16/64 and N=6"
 	@echo "  make wave-fir-controller    - View FIR controller waveform"
 	@echo "  make test-fir-top           - Simulate 4-tap FIR top"
 	@echo "  make wave-fir-top           - View FIR top waveform"

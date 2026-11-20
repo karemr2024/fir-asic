@@ -6,7 +6,7 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier`, `mac`, `sample_history`, and `coefficient_bank` take elaboration-time parameters. The controller and top are still the fixed 4-tap prototype.
+The tree holds nine blocks. They use signed integer arithmetic where the operation is arithmetic. `multiplier`, `mac`, `sample_history`, `coefficient_bank`, and `fir_controller` take elaboration-time parameters. The datapath and top are still the fixed 4-tap prototype.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
@@ -17,16 +17,16 @@ The tree holds nine blocks. They use signed integer arithmetic where the operati
 | `sample_history` | `rtl/sample_history.sv` | `N` signed taps of width `W_S`. Defaults 4 and 8. Tap 0 is newest. Address width is `max(1, clog2(N))` | Self-checking. `make test-sample-history`, `make test-sample-history-cfg`. |
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | `N` signed coefficients of width `W_H`. Defaults 4 and 8. Write address and read index are separate | Self-checking. `make test-coefficient-bank`, `make test-coefficient-bank-cfg`. |
 | `fir_datapath` | `rtl/fir_datapath.sv` | 4-tap memories and MAC. No FSM in this module | Self-checking. `make test-fir-datapath`. |
-| `fir_controller` | `rtl/fir_controller.sv` | IDLE, CLEAR, four MAC cycles, one-cycle done | Self-checking. `make test-fir-controller`. |
+| `fir_controller` | `rtl/fir_controller.sv` | IDLE, CLEAR, taps 0 through `N-1`, one-cycle done. Default `N=4` | Self-checking. `make test-fir-controller`, `make test-fir-controller-cfg`. |
 | `fir_top` | `rtl/fir_top.sv` | Controller drives the 4-tap datapath. Loads stay outside | Self-checking. `make test-fir-top`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through 3, and a one-cycle `done`. `sample_history` and `coefficient_bank` can be elaborated at `N=64` and 16-bit data. `fir_top` still instantiates the defaults, so the connected accelerator is 4 taps until the controller and top take `N`. The standalone `accumulator` is not the MAC sum. `mac` keeps its own sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products. The default width is the formula above, which is 18 bits for the current 4-tap prototype. 32 bits and the proposed 40 bits are wider overrides, not the default.
+Not in the tree yet: output scaling and a loader for streaming samples. `fir_top` connects the controller to the datapath. The testbench still writes coefficients and shifts samples, then pulses `start`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through `N-1`, and a one-cycle `done`. The default connected in `fir_top` is still `N=4`. `sample_history`, `coefficient_bank`, and `fir_controller` can be elaborated at `N=64`. `fir_top` still instantiates the defaults. The standalone `accumulator` is not the MAC sum. `mac` keeps its own sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products. The default width is the formula above, which is 18 bits for the current 4-tap prototype. 32 bits and the proposed 40 bits are wider overrides, not the default.
 
 ## Proposed specification
 
-These numbers are the target configuration. The multiplier, MAC, and memories already take the widths. The connected top does not yet.
+These numbers are the target configuration. The multiplier, MAC, memories, and controller already take the widths and the tap count. The connected top does not yet.
 
 | Parameter | Proposed target |
 | --- | --- |
@@ -88,6 +88,7 @@ make test-fir-datapath
 make wave-fir-datapath
 
 make test-fir-controller
+make test-fir-controller-cfg
 make wave-fir-controller
 
 make test-fir-top
