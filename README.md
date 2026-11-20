@@ -6,7 +6,7 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds five reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
+The tree holds six reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
@@ -15,10 +15,11 @@ The tree holds five reduced-width blocks. They use signed integer arithmetic whe
 | `multiplier` | `rtl/multiplier.sv` | Combinational signed 8 x 8 product, 16-bit result | Self-checking. `make test-multiplier`. |
 | `mac` | `rtl/mac.sv` | Signed 8 x 8 product accumulated into 32 bits | Self-checking. `make test-mac`. |
 | `sample_history` | `rtl/sample_history.sv` | 4 signed 8-bit taps. Tap 0 is the newest sample | Self-checking. `make test-sample-history`. |
+| `coefficient_bank` | `rtl/coefficient_bank.sv` | 4 signed 8-bit coefficients, one write port and one read port | Self-checking. `make test-coefficient-bank`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: coefficient storage, output scaling, the controller, or a top-level FIR. `sample_history` is the 4-tap prototype of the 64-tap buffer. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
+Not in the tree yet: output scaling, the controller, or a top-level FIR. `sample_history` is the 4-tap prototype of the 64-tap buffer. `coefficient_bank` is the 4-entry prototype of the 64 x 16-bit coefficient memory. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
 
 ## Proposed specification
 
@@ -74,6 +75,9 @@ make wave-mac
 make test-sample-history
 make wave-sample-history
 
+make test-coefficient-bank
+make wave-coefficient-bank
+
 make clean
 ```
 
@@ -90,6 +94,7 @@ VCD names, written under `build/` because `vvp` is started there:
 | `tb_multiplier` | `build/multiplier.vcd` |
 | `tb_mac` | `build/mac.vcd` |
 | `tb_sample_history` | `build/sample_history.vcd` |
+| `tb_coefficient_bank` | `build/coefficient_bank.vcd` |
 
 ## Git workflow
 
