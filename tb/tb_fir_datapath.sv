@@ -2,6 +2,9 @@
 
 module tb_fir_datapath;
 
+    // Default accumulator width is 8+8+$clog2(4) = 18.
+    localparam int ACC_W = 8 + 8 + $clog2(4);
+
     logic clk = 0;
     logic rst = 1;
     logic sample_en = 0;
@@ -15,7 +18,7 @@ module tb_fir_datapath;
     wire signed [7:0] sample_out;
     wire signed [7:0] coeff_out;
     wire signed [15:0] product;
-    wire signed [31:0] acc;
+    wire signed [ACC_W-1:0] acc;
 
     fir_datapath dut (
         .clk(clk),
@@ -111,7 +114,7 @@ module tb_fir_datapath;
     endtask
 
     task automatic clear_acc(
-        input logic signed [31:0] exp_acc_before
+        input logic signed [ACC_W-1:0] exp_acc_before
     );
         @(negedge clk);
         rst = 0;
@@ -140,7 +143,7 @@ module tb_fir_datapath;
         input logic signed [7:0] exp_sample,
         input logic signed [7:0] exp_coeff,
         input logic signed [15:0] exp_product,
-        input logic signed [31:0] exp_acc
+        input logic signed [ACC_W-1:0] exp_acc
     );
         @(negedge clk);
         rst = 0;

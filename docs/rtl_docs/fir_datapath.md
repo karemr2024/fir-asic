@@ -2,9 +2,11 @@
 
 File: `rtl/fir_datapath.sv`
 
-Manually controlled 4-tap datapath for the 8-bit prototype. It connects the existing [`sample_history`](sample_history.md), [`coefficient_bank`](coefficient_bank.md), and [`mac`](mac.md) blocks. There is no controller in this module. The testbench presents every load, clear, enable, and tap index.
+Manually controlled datapath. It connects [`sample_history`](sample_history.md), [`coefficient_bank`](coefficient_bank.md), and [`mac`](mac.md) and passes `N`, `W_S`, `W_H`, and `ACC_W` through explicitly. There is no controller in this module. The testbench presents every load, clear, enable, and tap index.
 
-The proposed accelerator is 64 taps of 16-bit data with an FSM that generates these signals. This module is not that accelerator, and it does not scale or saturate the accumulator.
+Defaults are `N=4`, `W_S=8`, `W_H=8`, and `ACC_W = W_S + W_H + $clog2(N)` (18). `ADDR_W` is the same localparam as the memories, `(N <= 1) ? 1 : $clog2(N)`. A wider `ACC_W` is legal. A narrower one is rejected by `mac` at simulation time. This module does not scale or saturate the accumulator.
+
+`fir_top` still declares a 32-bit `acc` port. Icarus sign-extends this 18-bit sum onto that port and warns about the padding until `fir_top` is parameterized. The existing 4-tap vectors fit in 18 bits.
 
 ## Connections
 

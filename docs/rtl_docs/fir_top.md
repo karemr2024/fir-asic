@@ -6,7 +6,7 @@ Four-tap FIR prototype. [`fir_controller`](fir_controller.md) drives `tap_idx`, 
 
 Samples and coefficients are loaded from outside. This module does not stream input samples, scale the accumulator, or choose the tap count.
 
-`tap_idx`, `mac_clear`, and `mac_en` are outputs as well as the wires between the blocks, so a test can see the sequence the datapath receives. `acc` is still the 32-bit datapath port. The default `mac` register is 18 bits, and Icarus sign-extends it onto this port until `fir_datapath` is parameterized. The existing vectors fit in 18 bits.
+`tap_idx`, `mac_clear`, and `mac_en` are outputs as well as the wires between the blocks, so a test can see the sequence the datapath receives. `acc` on this top is still declared 32 bits. `fir_datapath` now uses the 18-bit default, and Icarus sign-extends that sum onto this port. The existing vectors fit in 18 bits. The warning goes away when this top takes `ACC_W`.
 
 ## Ports
 

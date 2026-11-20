@@ -236,6 +236,35 @@ $(eval $(call CTRL_CFG_RULE,6,n6))
 test-fir-controller-cfg: test-fir-controller-n4 test-fir-controller-n8 \
         test-fir-controller-n16 test-fir-controller-n64 test-fir-controller-n6
 
+# $(1)=N $(2)=W $(3)=tag. ACC_W stays at the formula default.
+define DP_CFG_RULE
+$(BUILD_DIR)/tb_dp_$(3).sv:
+	mkdir -p $(BUILD_DIR)
+	printf '%s\n' 'module tb_dp_$(3);' \
+	  '  tb_fir_datapath_cfg #(.N($(1)), .W_S($(2)), .W_H($(2))) u();' \
+	  'endmodule' > $$@
+
+$(BUILD_DIR)/dp_$(3)_sim: $(RTL_DIR)/fir_datapath.sv $(RTL_DIR)/sample_history.sv \
+        $(RTL_DIR)/coefficient_bank.sv $(RTL_DIR)/mac.sv $(RTL_DIR)/multiplier.sv \
+        $(TB_DIR)/tb_fir_datapath_cfg.sv $(BUILD_DIR)/tb_dp_$(3).sv
+	mkdir -p $(BUILD_DIR)
+	$(IVERILOG) $(SV_FLAGS) -s tb_dp_$(3) -o $$@ $$^
+
+test-fir-datapath-$(3): $(BUILD_DIR)/dp_$(3)_sim
+	cd $(BUILD_DIR) && $(VVP) dp_$(3)_sim
+
+PARAM_TESTS += test-fir-datapath-$(3)
+endef
+
+$(eval $(call DP_CFG_RULE,4,8,n4w8))
+$(eval $(call DP_CFG_RULE,8,8,n8w8))
+$(eval $(call DP_CFG_RULE,16,16,n16w16))
+$(eval $(call DP_CFG_RULE,64,16,n64w16))
+$(eval $(call DP_CFG_RULE,6,8,n6w8))
+
+test-fir-datapath-cfg: test-fir-datapath-n4w8 test-fir-datapath-n8w8 \
+        test-fir-datapath-n16w16 test-fir-datapath-n64w16 test-fir-datapath-n6w8
+
 # FIR controller simulation
 $(BUILD_DIR)/fir_controller_sim: $(RTL_DIR)/fir_controller.sv $(TB_DIR)/tb_fir_controller.sv
 	mkdir -p $(BUILD_DIR)
@@ -265,7 +294,7 @@ wave-fir-top: test-fir-top
         test-multiplier wave-multiplier test-mac wave-mac \
         test-sample-history wave-sample-history test-sample-history-cfg \
         test-coefficient-bank wave-coefficient-bank test-coefficient-bank-cfg \
-        test-fir-datapath wave-fir-datapath \
+        test-fir-datapath wave-fir-datapath test-fir-datapath-cfg \
         test-fir-controller wave-fir-controller test-fir-controller-cfg \
         test-fir-top wave-fir-top test-multiplier-cfg test-mac-cfg \
         test-mac-n4w8 test-mac-n8w8 test-mac-n16w16 test-mac-n64w16 \
@@ -289,7 +318,8 @@ help:
 	@echo "  make test-coefficient-bank  - Simulate default 4-entry 8-bit bank"
 	@echo "  make test-coefficient-bank-cfg - Bank N=4/8/16/64 and N=6"
 	@echo "  make wave-coefficient-bank  - View coefficient-bank waveform"
-	@echo "  make test-fir-datapath      - Simulate 4-tap FIR datapath"
+	@echo "  make test-fir-datapath      - Simulate default 4-tap 8-bit datapath"
+	@echo "  make test-fir-datapath-cfg  - Datapath N=4/8/16/64 and N=6"
 	@echo "  make wave-fir-datapath      - View FIR datapath waveform"
 	@echo "  make test-fir-controller    - Simulate default 4-tap controller"
 	@echo "  make test-fir-controller-cfg - Controller N=4/8/16/64 and N=6"

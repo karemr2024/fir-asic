@@ -58,4 +58,4 @@ o[3] = \sum_{j=0}^{3} h[j]\, s[3-j] = 4(1)+3(2)+2(3)+1(4) = 20.
 
 Each MAC cycle also checks `sample_out` and `coeff_out` for that shared `tap_idx` before the rising edge. `sample_en` and `coeff_we` stay 0, and the write data is a distractor (`sample_in` 99, `coeff_in` -7).
 
-The bench covers this one impulse and this one four-sample history. It does not compare a software model over a stream of outputs, and it does not test a negative coefficient.
+The accumulator wire is the default width, 18 bits. The same numeric expects are used. Other depths, both signs, and a software dot product are in [tb_fir_datapath_cfg](tb_fir_datapath_cfg.md).
