@@ -6,7 +6,7 @@ The proposal slides are in [docs/Finite Impulse Response Convolution.pdf](docs/F
 
 ## Current prototype
 
-The tree holds seven reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
+The tree holds eight reduced-width blocks. They use signed integer arithmetic where the operation is arithmetic. Nothing here is parameterized, and nothing here is a 16-bit or 64-tap FIR.
 
 | Block | File | What it does now | Check |
 | --- | --- | --- | --- |
@@ -16,11 +16,12 @@ The tree holds seven reduced-width blocks. They use signed integer arithmetic wh
 | `mac` | `rtl/mac.sv` | Signed 8 x 8 product accumulated into 32 bits | Self-checking. `make test-mac`. |
 | `sample_history` | `rtl/sample_history.sv` | 4 signed 8-bit taps. Tap 0 is the newest sample | Self-checking. `make test-sample-history`. |
 | `coefficient_bank` | `rtl/coefficient_bank.sv` | 4 signed 8-bit coefficients, one write port and one read port | Self-checking. `make test-coefficient-bank`. |
-| `fir_datapath` | `rtl/fir_datapath.sv` | 4-tap sample history, coefficient bank, and MAC. No controller | Self-checking. `make test-fir-datapath`. |
+| `fir_datapath` | `rtl/fir_datapath.sv` | 4-tap memories and MAC. No FSM in this module | Self-checking. `make test-fir-datapath`. |
+| `fir_controller` | `rtl/fir_controller.sv` | IDLE, CLEAR, four MAC cycles, one-cycle done. Not wired to the datapath | Self-checking. `make test-fir-controller`. |
 
 Module notes: [docs/rtl_docs/](docs/rtl_docs/). Testbench notes: [docs/tb_docs/](docs/tb_docs/).
 
-Not in the tree yet: output scaling and the controller. `fir_datapath` is the manually controlled 4-tap connection of the sample history, coefficient bank, and MAC. `sample_history` is the prototype of the 64-tap buffer. `coefficient_bank` is the prototype of the 64 x 16-bit coefficient memory. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
+Not in the tree yet: output scaling, and a top level that connects `fir_controller` to `fir_datapath`. The controller accepts `start` only in IDLE and emits one clear cycle, taps 0 through 3, and a one-cycle `done`. `sample_history` is the prototype of the 64-tap buffer. `coefficient_bank` is the prototype of the 64 x 16-bit coefficient memory. The standalone `accumulator` is not the MAC sum. `mac` keeps its own 32-bit sum because a 16-bit accumulator cannot hold two full-scale 8 x 8 products.
 
 ## Proposed specification
 
@@ -82,6 +83,9 @@ make wave-coefficient-bank
 make test-fir-datapath
 make wave-fir-datapath
 
+make test-fir-controller
+make wave-fir-controller
+
 make clean
 ```
 
@@ -100,6 +104,7 @@ VCD names, written under `build/` because `vvp` is started there:
 | `tb_sample_history` | `build/sample_history.vcd` |
 | `tb_coefficient_bank` | `build/coefficient_bank.vcd` |
 | `tb_fir_datapath` | `build/fir_datapath.vcd` |
+| `tb_fir_controller` | `build/fir_controller.vcd` |
 
 ## Git workflow
 

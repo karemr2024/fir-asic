@@ -44,7 +44,7 @@ During a dot product the testbench holds `sample_en` and `coeff_we` low, then wa
 
 ## Out of scope for this module
 
-- An FSM, tap counter, or start / done / busy interface
+- An FSM, tap counter, or start / done / busy interface. [`fir_controller`](fir_controller.md) produces those signals and is not instantiated here.
 - Output scaling, rounding, and saturation
 - 64 taps or 16-bit data
 - Q1.15
