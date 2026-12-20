@@ -8,6 +8,24 @@ build/
 *.vpd
 *.wlf
 
+# Working notes and agent prompts. Local only.
+docs/flow45_guide.md
+docs/coe_agent_prompt.md
+docs/report/fir_report.tex
+
+# Physical verification and layout artifacts. These stay outside the repository;
+# the patterns are here so a stray copy cannot be committed by accident.
+pv/out/
+flow45/
+*.gds
+*.oas
+*.lyrdb
+*.lvsdb
+*.spice
+*.cir
+*.enc
+*.enc.dat/
+
 # macOS metadata
 .DS_Store
 
