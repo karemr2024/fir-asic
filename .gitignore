@@ -8,9 +8,10 @@ build/
 *.vpd
 *.wlf
 
-# Working notes and agent prompts. Local only.
-docs/flow45_guide.md
-docs/coe_agent_prompt.md
+# Working notes and agent prompts. Local only. Matched in any directory,
+# because these are hand-copied to the repository root on the COE server.
+flow45_guide.md
+coe_agent_prompt.md
 docs/report/fir_report.tex
 
 # Physical verification and layout artifacts. These stay outside the repository;
