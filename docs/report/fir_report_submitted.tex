@@ -1,0 +1,696 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tabularx}
+\usepackage{array}
+
+% Figures live next to this file. Uncomment the \includegraphics lines
+% in Section placeholders once the PNGs are dropped in.
+\graphicspath{{./}{figures/}}
+
+\lstdefinestyle{sv}{
+  language=Verilog,
+  basicstyle=\footnotesize\ttfamily,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape,
+  numbers=none,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  captionpos=b
+}
+\lstset{style=sv}
+
+\begin{document}
+
+\title{A 64-Tap Time-Multiplexed FIR Convolution\\Accelerator ASIC in 130\,nm CMOS}
+
+\author{\IEEEauthorblockN{Emre Karabay}
+\IEEEauthorblockA{\textit{Dept. of Electrical and Computer Engineering} \\
+\textit{Northeastern University}\\
+Boston, MA, USA \\
+karabay.e@northeastern.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+In this VLSI course project I aimed to take a programmable finite impulse response convolution accelerator from SystemVerilog RTL through synthesis, place and route,
+and physical verification in the SkyWater 130\,nm open process. The
+accelerator computes one 64-tap output with a single time-multiplexed
+multiply-accumulate (MAC) unit, using 16-bit signed samples and 16-bit signed
+coefficients and a 40-bit signed accumulator. The impulse response is loaded
+from outside the chip, so the filter characteristic is programmable at run
+time. The design closes timing at 50\,MHz with a post-route setup slack of
+0.155\,ns, occupies 77,950\,\textmu m\textsuperscript{2} of standard cells in a
+130,465\,\textmu m\textsuperscript{2} core, and draws an estimated 7.362\,mW at
+1.8\,V. The routed layout passes front-end and back-end design rule checking with
+no violations and matches its netlist under layout-versus-schematic (LVS) comparison.
+The accelerator presents the raw accumulator sum rather than a scaled and
+saturated 16-bit result, which is the one functional target of the proposal
+that was not implemented.
+\end{abstract}
+\begin{quote}
+\small
+\noindent\textbf{\textit{LLM Use Disclosure---}}
+\textbf{LLM tools were used in the formatting, rewording,
+and organization of this report.}
+\end{quote}
+\section{Introduction}
+
+\subsection{Motivation}
+A finite impulse response (FIR) filter convolves an input signal with a stored
+impulse response, so the same hardware can realize any filter characteristic
+that the loaded coefficients describe \cite{southwell}. That makes a programmable FIR
+block a natural fixed-function accelerator: the structure is fixed in silicon
+while the behavior is set by a coefficient file. In audio, a 64-tap impulse
+response at a 48\,kHz sample rate \cite{aes5} spans about 1.33\,ms, which is too short to impose any audible effect such as a room reverb or a desired waveform. This serves as a proof of concept rather than practical application, however in much lower sample rate applications there may be use cases for low power filtering such as weather or seismic sensors.
+From audio to low sample rate sensing, the arithmetic is small
+enough that one MAC can serve every tap if the clock is fast relative to
+the sample rate.
+
+\subsection{Project Goals}
+The proposal targeted a single time-multiplexed MAC
+datapath with 64 taps, 16-bit signed samples and coefficients, a full 32-bit
+product, and a 40-bit signed accumulator, clocked at 50\,MHz and
+referenced to a 48\,kHz sample rate. Sample and coefficient storage were both
+specified as $64 \times 16$ bits, loaded from outside the chip. The design had
+to be carried from RTL through Cadence synthesis, static timing analysis, place
+and route, and physical verification in SkyWater SKY130.
+
+One target was not met. The proposal specified a 16-bit rounded and saturated
+output; the implemented chip brings out the raw 40-bit accumulator instead.
+Output scaling, rounding, saturation, a Q1.15 interpretation, and a sample
+streaming interface are all absent by choice, and are discussed in
+Section~\ref{sec:results}.
+
+\subsection{Contributions}
+\begin{itemize}
+\item A parameterized time-multiplexed FIR datapath whose tap count and data
+widths are set at elaboration, verified at five configurations with a single
+set of self-checking testbenches.
+\item A Moore control sequence that produces one output in $N+2$ cycles and
+guarantees the accumulator is cleared before each convolution.
+\item A complete Genus and Innovus flow against the public SKY130 high-density
+standard cell library, including a routed and physically verified GDSII layout.
+\item Front-end and back-end design rule checking and a matching layout-versus-schematic
+comparison performed with an open-source tool flow on the streamed layout.
+\end{itemize}
+
+\subsection{Report Organization}
+Section~\ref{sec:background} states the arithmetic and the cycle budget.
+Section~\ref{sec:arch} describes the architecture and Section~\ref{sec:rtl} the
+RTL. Section~\ref{sec:verif} covers verification, Section~\ref{sec:pd}
+synthesis and physical design, and Section~\ref{sec:results} the results and
+the comparison with the proposal.
+
+\section{Background}\label{sec:background}
+
+For an $N$-tap FIR filter with impulse response $h[j]$ and an input history
+$s[\,\cdot\,]$, one output sample is the dot product
+\begin{equation}
+y = \sum_{j=0}^{N-1} s[N-1-j]\,h[j],\label{eq:conv}
+\end{equation}
+where the sample history is indexed so that tap 0 holds the newest sample
+\cite{wikifir}. Writing \eqref{eq:conv} this way makes the hardware schedule
+explicit: after the history has been shifted in time order, visiting the
+coefficient addresses $0$ through $N-1$ in sequence pairs each coefficient with
+the correct sample, and the accelerator needs only one multiplier and one
+adder to evaluate the whole sum.
+
+A direct-form FIR would instantiate $N$ multipliers and an adder tree
+\cite{firsvg}. Time multiplexing trades latency for area by reusing one MAC across
+$N$ cycles, and the trade is only acceptable when the clock period leaves
+enough cycles between input samples. At 50\,MHz and a 48\,kHz reference sample
+rate there are approximately 1042 clock cycles per sample \cite{calcs}. The implemented control sequence
+uses one clear cycle, 64 MAC cycles, and one done cycle, for 66 busy cycles per
+output, or about 6.3\% of the available budget. 
+\section{Architecture}\label{sec:arch}
+
+The accelerator is split into a control path and a datapath. The top module
+\texttt{fir\_top} instantiates \texttt{fir\_controller} and
+\texttt{fir\_datapath}, and the datapath instantiates the sample history, the
+coefficient bank, and the MAC, which in turn instantiates the multiplier.
+Figure~\ref{fig:block} shows the data and control flow.
+
+\begin{figure}[htbp]
+% \centerline{\fbox{\parbox[c][1.6in][c]{0.9\columnwidth}{\centering
+% PLACEHOLDER: block diagram from the project presentation.\\
+% Drop in \texttt{block\_diagram.png}.}}}
+\centerline{\includegraphics[width=\columnwidth]{block_diagram.png}}
+\caption{Accelerator data and control flow. The controller presents one tap
+index per cycle to both memories; the MAC accumulates the product of the
+selected sample and coefficient \cite{blockdiag}.}
+\label{fig:block}
+\end{figure}
+
+Both memories expose a combinational read port addressed by a shared tap index,
+and both are built from flip-flops rather than a compiled memory macro. The
+sample history shifts a new sample into tap 0 only when its write enable is
+asserted, so the stored samples don't move while the controller walks the tap
+index during a convolution. The coefficient bank has an independent write
+address, so loading an impulse response and evaluating a dot product use
+different ports.
+
+The controller is a Moore machine with four states: IDLE, CLEAR, MAC, and DONE.
+Its outputs depend only on the current state, so they settle just after a
+rising edge and are sampled by the datapath on the following edge. A
+\texttt{start} level is examined only in IDLE, which means a request asserted
+during a convolution is ignored rather than queued. The CLEAR state zeros the
+accumulator for one cycle. The MAC state then presents taps 0 through $N-1$,
+one per cycle, and the edge that accumulates tap $N-1$ is the same edge that
+raises \texttt{done}, so the accumulator already holds the final sum when
+\texttt{done} is observed. The clear and enable strobes originate in different
+states and are therefore never asserted together.
+
+ The conservative minimum that cannot
+overflow accumulator width for $N$ full-scale products is $W_S + W_H + \lceil \log_2 N \rceil$,
+which is 38 bits for 64 taps and 16-bit operands. The proposal specified 40
+bits, which is a legal wider override; both widths were simulated and produce
+identical sums. The accumulator wraps rather than saturating if a sum does
+leave the signed range.
+
+\section{RTL Implementation}\label{sec:rtl}
+
+The design is seven synthesizable SystemVerilog modules. Tap count and data
+widths are parameters fixed at elaboration, so the 8-bit four-tap prototype and
+the 64-tap 16-bit chip are the same source. Derived widths are local
+parameters, not independent overrides: the product is $W_S + W_H$ bits and the
+tap address is $\max(1, \lceil \log_2 N \rceil)$ bits.
+
+The multiplier is a single signed expression and is left for the synthesis tool
+to map.
+
+\begin{lstlisting}[caption={Signed multiplier, \texttt{rtl/multiplier.sv}.},label={lst:mult}]
+module multiplier #(
+    parameter int W_S = 8,
+    parameter int W_H = 8
+) (
+    input  logic signed [W_S-1:0]       a,
+    input  logic signed [W_H-1:0]       b,
+    output logic signed [W_S+W_H-1:0]   product
+);
+    assign product = a * b;
+endmodule
+\end{lstlisting}
+
+The MAC sign-extends that product to the accumulator width and applies a strict
+priority of reset over clear over enable, so a reset asserted mid-convolution
+cannot leave a partial sum behind.
+
+\begin{lstlisting}[caption={Accumulator update, \texttt{rtl/mac.sv}.},label={lst:mac}]
+    assign product_ext = product;
+
+    always_ff @(posedge clk) begin
+        if (rst)
+            acc <= '0;
+        else if (clear)
+            acc <= '0;
+        else if (en)
+            acc <= acc + product_ext;
+    end
+\end{lstlisting}
+
+The controller holds the state and the tap counter in one clocked block and
+derives every output combinationally from the state. The terminal comparison is
+against $N-1$ rather than an all-ones address, so a tap count that is not a
+power of two does not run extra cycles.
+
+\begin{lstlisting}[caption={Controller state and Moore outputs, \texttt{rtl/fir\_controller.sv}.},label={lst:ctrl}]
+                ST_MAC: begin
+                    if (tap == ADDR_W'(N - 1)) begin
+                        state <= ST_DONE;
+                        tap   <= '0;
+                    end else begin
+                        tap <= tap + ADDR_W'(1);
+                    end
+                end
+
+    assign mac_clear = (state == ST_CLEAR);
+    assign mac_en    = (state == ST_MAC);
+    assign busy      = (state != ST_IDLE);
+    assign done      = (state == ST_DONE);
+    assign tap_idx   = tap;
+\end{lstlisting}
+
+Both
+memories are flip-flop arrays; storage dominates the sequential
+cell count and the register power reported in Section~\ref{sec:results}. A
+compiled SRAM was not available in the course environment for this process.
+% The repository also contains a fixed-width 8-bit register and a
+% standalone 8-bit accumulator from the early prototype. Neither is % instantiated
+% in \texttt{fir\_top}, and neither appears in the synthesized netlist; the MAC
+% keeps its own wider sum because a 16-bit accumulator cannot hold two full-scale
+% $8 \times 8$ products.
+
+\section{Verification}\label{sec:verif}
+
+\subsection{Strategy}
+Every testbench is self-checking. Expected values are computed from an
+independent software reference that evaluates \eqref{eq:conv} in 64-bit integer
+arithmetic, and a mismatch terminates the run rather than printing a warning.
+Simulation uses Icarus Verilog, and waveforms are inspected in Surfer.
+
+\subsection{Unit and Configuration Tests}
+Each RTL block has its own testbench covering positive and negative operands,
+synchronous reset, accumulator clear, coefficient loading, tap sequencing, and
+a full convolution. Because this Icarus build has no command-line parameter
+override, each configuration is compiled through a generated single-line
+wrapper. The regression covers the four required configurations
+$(N, W) = (4, 8)$, $(8, 8)$, $(16, 16)$, and $(64, 16)$, plus $N = 6$ so that a
+tap count that is not a power of two is exercised. The out-of-range behavior of
+both memories, and the elaboration-time rejection of an accumulator narrower
+than the formula minimum, are checked separately. All configurations pass.
+
+A representative check from the top-level testbench compares the full control
+and data state on every cycle, which is what makes the clear and the done
+timing testable rather than merely visible.
+
+\begin{lstlisting}[caption={Per-cycle self-check, \texttt{tb/tb\_fir\_top.sv}.},label={lst:tb}]
+        @(posedge clk);
+        #1;
+        if (mac_clear !== exp_clear || mac_en !== exp_en ||
+            tap_idx !== exp_tap || busy !== exp_busy ||
+            done !== exp_done || acc !== exp_acc) begin
+            $fatal(1, "FAIL: ...");
+        end
+\end{lstlisting}
+
+\subsection{Functional Result}
+Figure~\ref{fig:wave} shows two consecutive convolutions in the four-tap,
+18-bit configuration. With $h = [1, 2, 3, 4]$ and $s = [1, 2, 3, 4]$ the
+accumulator steps through 0, 4, 10, 16, and 20 as the tap index walks 0 through
+3, and \texttt{done} pulses for one cycle only after the sum has reached 20.
+The second convolution reloads $h = [1, -1, 1, -1]$ with $s = [4, 3, 2, 1]$ and
+finishes at $-2$. That second result is the clear check: a missed clear would
+have finished at 18 rather than $-2$, because the previous sum of 20 would
+still be present.
+
+\begin{figure}[htbp]
+% \centerline{\fbox{\parbox[c][1.1in][c]{0.9\columnwidth}{\centering
+% PLACEHOLDER: Surfer waveform, two convolutions.\\
+% Drop in \texttt{waveform.png}.}}}
+\centerline{\includegraphics[width=\columnwidth]{waveform.png}}
+\caption{Simulated control and accumulator sequence for the four-tap
+configuration. The accumulator is displayed as a signed decimal value.}
+\label{fig:wave}
+\end{figure}
+
+For the synthesized configuration, the 64-tap convolutions were checked at both
+a 38-bit and a 40-bit accumulator and produce identical sums.
+
+\section{Synthesis and Physical Design}\label{sec:pd}
+
+\subsection{Flow and Library}
+Synthesis used Cadence Genus 26.10 against the public SKY130 high-density
+standard cell library \texttt{sky130\_fd\_sc\_hd} at the typical corner,
+25\,\textdegree C and 1.80\,V \cite{weste}, \cite{sky130}. The elaborated instance is
+\texttt{fir\_top} with $N = 64$, $W_S = W_H = 16$, and a 40-bit accumulator.
+The clock is constrained to a 20\,ns period with 0.4\,ns of uncertainty and
+0.5\,ns of input and output delay. The reset is a synchronous data input and is
+deliberately not declared as an asynchronous reset. No clock gating was
+inserted.
+
+Place and route used Cadence Innovus 26.10 on the same library. The minimum signal routing layer was set to met1: the local
+interconnect layer in this library is used as a cell blockage, and an initial
+route that was allowed to use it produced several hundred shorts against filler
+cell obstructions. The pwell and nwell pins of every cell were tied globally to
+ground and supply respectively.
+
+\subsection{Routed Layout}
+Figure~\ref{fig:metals} shows the routed core with only the five metal layers
+displayed. Figure~\ref{fig:io_combined} shows the port labels along one edge. The chip
+is a single flat sea of standard cells: no placement region or module guide was
+applied, so the controller, the two memories, and the MAC are interleaved
+across the core rather than occupying separate blocks.
+
+\begin{figure}[htbp]
+% \centerline{\fbox{\parbox[c][1.9in][c]{0.9\columnwidth}{\centering
+% PLACEHOLDER: routed core, metal layers only.\\
+% Show GDS layers 68/20 met1, 69/20 met2, 70/20 met3,\\
+% 71/20 met4, 72/20 met5; hide all other layers.\\
+% Drop in \texttt{layout\_metals.png}.}}}
+\centerline{\includegraphics[width=\columnwidth]{layout_metals.png}}
+\caption{Routed core, 360.64\,\textmu m by 361.76\,\textmu m. met1 and met3 run
+horizontally; met2 and met4 run vertically.}
+\label{fig:metals}
+\end{figure}
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{minipage}[t]{0.47\columnwidth}
+        \centering
+        \includegraphics[
+            width=\linewidth,
+            height=3.1in,
+            keepaspectratio
+        ]{layout_io1.png}
+        \par\small (a)
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.47\columnwidth}
+        \centering
+        \includegraphics[
+            width=\linewidth,
+            height=3.1in,
+            keepaspectratio
+        ]{layout_io2.png}
+        \par\small (b)
+    \end{minipage}
+    \caption{Top-level port labels on the sample and coefficient
+    edge of the streamed layout.}
+    \label{fig:io_combined}
+\end{figure}
+
+\subsection{Physical Verification}
+Design rule checking on the streamed GDSII was run with the SKY130 KLayout
+sign-off runset. That runset gates each rule group independently and defaults
+every group off, so a first run that requested neither group covered only the
+167 back-end and off-grid rule categories. With the front-end group enabled as
+well the deck executes 256 rule categories, spanning wells, diffusion, poly,
+taps, implants, contacts, metals and vias, and reports zero violations. The 89
+front-end categories are the ones that can fail between abutted cells even when
+every cell is clean on its own, so running them is what turns the device-level
+geometry into a checked result rather than an assumption about
+foundry-supplied layout.
+
+Metal pattern density was measured separately. Over the design boundary the
+layout holds 28.6\% li1, 26.5\% met1, 9.1\% met2, 7.6\% met3, 6.9\% met4, and
+7.2\% met5. The SKY130 minimum pattern density is 35\% for li1 through met4 and
+45\% for met5, evaluated in 700\,\textmu m square windows stepped by
+70\,\textmu m \cite{sky130}. This core is 360.64\,\textmu m by
+361.76\,\textmu m, smaller than a single evaluation window, so the windowed rule
+cannot be evaluated on the block at all; the fractions above are
+whole-boundary averages reported in its place. Every layer sits below the
+corresponding floor, which is what a 60.4\% placed utilization with no metal
+fill inserted produces. A block this sparse would need chip-level fill to lift
+any window that contains it to the minimum, so density here is a deferred
+requirement rather than a satisfied one.
+
+Layout-versus-schematic comparison matches the extracted layout against the
+power-aware post-route netlist, reporting that the netlists match. Reaching
+that result required aligning three naming conventions between the schematic
+netlist and the extraction, and no layout geometry was modified to obtain it.
+First, the schematic was given the substrate net as an explicit pin, since the
+extraction merges every NMOS bulk terminal into one global substrate node and
+therefore does not present a separate pwell pin. Then the transistor model
+names in the cell netlists were rewritten to the device class names the
+extraction produces. The extracted device widths are reported as a
+single merged width while the cell netlists express the same devices as a
+multiplier and a finger width, so the comparison was run with the deck's
+device-scaling option to put both in the same units. A single clock buffer cell
+was verified in isolation before the full chip, to confirm that the alignment
+was a naming correction and not a change in connectivity.
+
+Signoff parasitic extraction was not performed. No Cadence extraction deck is
+distributed with the public process kit, so all timing is based on the
+tool-internal post-route delay model.
+
+\section{Results and Discussion}\label{sec:results}
+
+\subsection{Comparison with the Proposal}
+Table~\ref{tab:goals} compares the delivered design with the proposal targets.
+
+\begin{table}[htbp]
+\caption{Proposal Targets and Final Results}
+\label{tab:goals}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\columnwidth}{
+    |>{\raggedright\arraybackslash}p{0.27\columnwidth}
+    |>{\raggedright\arraybackslash}X
+    |>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Specification} & \textbf{Target} & \textbf{Result} \\
+\hline
+Architecture & One time-multiplexed MAC & Met \\
+\hline
+Tap count & 64, parameterized & Met; also 4, 6, 8, 16 \\
+\hline
+Input samples & 16-bit signed & Met \\
+\hline
+IR coefficients & 16-bit signed & Met \\
+\hline
+Multiplier & $16 \times 16$ signed & Met, 32-bit product \\
+\hline
+Accumulator & 40-bit signed & Met; 38 is the minimum \\
+\hline
+Output & 16-bit saturated & \textbf{Not implemented} \\
+\hline
+Sample rate & 48\,kHz reference & Met, 66 of 1042 cycles \\
+\hline
+Clock & 50\,MHz preliminary & Met, $+0.155$\,ns slack \\
+\hline
+Sample storage & $64 \times 16$ bit & Met, 1024 flip-flops \\
+\hline
+Coefficient storage & $64 \times 16$ bit & Met, 1024 flip-flops \\
+\hline
+Physical design & Synthesis to layout & Met, DRC clean, LVS match \\
+\hline
+\end{tabularx}
+\end{table}
+
+
+
+\subsection{Synthesis and Layout Metrics}
+Table~\ref{tab:pd} gives the synthesis and final post-route numbers. The
+synthesis column is taken before clock tree synthesis, so its clock
+power is zero. The layout column is from the routed database whose minimum
+routing layer is met1.
+
+\begin{table}[htbp]
+\caption{Synthesis and Final Layout Results, SKY130 at 1.8\,V, 50\,MHz}
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Metric} & \textbf{Synthesis} & \textbf{Final layout} \\
+\hline
+Cell area (\textmu m\textsuperscript{2}) & 77,949.76 & --- \\
+\hline
+Core area (\textmu m\textsuperscript{2}) & --- & 130,465 \\
+\hline
+Core dimensions (\textmu m) & --- & $360.64 \times 361.76$ \\
+\hline
+Placed utilization & --- & 60.4\% \\
+\hline
+Cell count & 6,304 & 6,386 \\
+\hline
+Flip-flops & 2,096 & 2,096 \\
+\hline
+Setup slack (ns) & $+2.474$ & $+0.155$ \\
+\hline
+Violating paths & 0 & 0 \\
+\hline
+Sequential power (mW) & 4.903 & 4.962 \\
+\hline
+Combinational power (mW) & 0.876 & 1.164 \\
+\hline
+Clock power (mW) & 0 & 1.236 \\
+\hline
+Leakage (nW) & 29.6 & 31.8 \\
+\hline
+Total power (mW) & 5.779 & 7.362 \\
+\hline
+\end{tabular}
+\label{tab:pd}
+\end{center}
+\end{table}
+
+The critical path in the routed design runs from a controller tap counter bit
+to the most significant accumulator bits, with a required time of 19.568\,ns
+against an arrival time of 19.413\,ns. The path is the tap index fanning out
+through both memories, the multiplier, and the accumulator adder, which is the
+expected worst case for this architecture: throughput didn't pose issues at
+50\,MHz, but the 40-bit addition is the one deep combinational block in the
+design.
+
+The 82 additional cells in the layout column are the clock tree. Total power
+rises by 1.583\,mW from synthesis to layout, of which 1.236\,mW is the clock
+network that did not exist before clock tree synthesis. At 1.8\,V the routed
+estimate corresponds to approximately 4.09\,mA, or about
+56\,mW/mm\textsuperscript{2} over the core.
+
+No package or pad frame was designed, and a junction temperature was not
+computed for this layout. It is useful to show that the scale of the problem
+can still be bounded. The steady-state rise of the junction above ambient is
+\begin{equation}
+\Delta T = P \cdot \theta_{JA},\label{eq:thermal}
+\end{equation}
+where $P$ is the dissipated power and $\theta_{JA}$ is the junction-to-ambient
+thermal resistance of the package \cite[Sec.~13.2.4]{weste}. At the routed
+estimate of 7.362\,mW, a low-cost package without a heat sink in still air,
+for which $\theta_{JA}$ is on the order of 100\,\textdegree C/W, gives a rise
+of 0.74\,\textdegree C by \eqref{eq:thermal}. The same reference reports
+34\,\textdegree C/W for a ceramic PGA in still air and 0.3\,\textdegree C/W for
+liquid cooling, so every package across that range yields a rise well below
+1\,\textdegree C \cite[p.~553]{weste}. The bound is insensitive to the package
+choice because the absolute dissipation is small; power density alone does not
+set junction temperature.
+
+\subsection{Process Comparison}
+Table~\ref{tab:node} compares the SKY130 implementation with a 45\,nm
+implementation of the identical RTL and timing constraint, intended to separate
+the contribution of the process from the contribution of the architecture. The
+45\,nm column is pending: the course compute environment was unavailable when
+this report was prepared, and the comparison run had not completed.
+
+% TODO: fill the FreePDK45 column once the 45 nm Genus and Innovus runs finish.
+% Record the library operating voltage from the .lib before comparing power.
+\begin{table}[htbp]
+\caption{Process Comparison, Identical RTL and 50\,MHz Constraint}
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Metric} & \textbf{SKY130, 130\,nm} & \textbf{FreePDK45, 45\,nm} \\
+\hline
+Supply voltage (V) & 1.80 & TBD \\
+\hline
+Synthesis cell area (\textmu m\textsuperscript{2}) & 77,949.76 & TBD \\
+\hline
+Cell count & 6,304 & TBD \\
+\hline
+Synthesis slack (ns) & $+2.474$ & TBD \\
+\hline
+Core area (\textmu m\textsuperscript{2}) & 130,465 & TBD \\
+\hline
+Placed utilization & 60.4\% & TBD \\
+\hline
+Post-route slack (ns) & $+0.155$ & TBD \\
+\hline
+Total power (mW) & 7.362 & TBD \\
+\hline
+\end{tabular}
+\label{tab:node}
+\end{center}
+\end{table}
+
+Because the two libraries operate at different supply voltages, the power
+figures are not directly comparable without stating both voltages, and any
+area ratio should be read against the nominal feature size rather than treated
+as a figure of merit for the design.
+
+\subsection{Interface}
+Table~\ref{tab:pins} lists the chip interface. The synthesized block has 93
+signal pins: 43 inputs and 50 outputs, with no bidirectional pins. The supply
+and well connections are internal standard cell rails rather than top-level
+ports, because no pad frame was built.
+
+\begin{table*}[htbp]
+\caption{Top-Level Interface, 43 Inputs and 50 Outputs}
+\begin{center}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\textbf{Pin} & \textbf{Direction} & \textbf{Bits} & \textbf{Layout edge} & \textbf{Function} \\
+\hline
+\texttt{clk} & input & 1 & top & 50\,MHz clock \\
+\hline
+\texttt{rst} & input & 1 & bottom & Synchronous reset \\
+\hline
+\texttt{start} & input & 1 & right & Accepted only while idle \\
+\hline
+\texttt{sample\_en} & input & 1 & right & Shift in one sample \\
+\hline
+\texttt{sample\_in} & input & 16 signed & right & Sample data \\
+\hline
+\texttt{coeff\_we} & input & 1 & right & Coefficient write enable \\
+\hline
+\texttt{coeff\_addr} & input & 6 & right & Coefficient write address \\
+\hline
+\texttt{coeff\_in} & input & 16 signed & right & Coefficient data \\
+\hline
+\texttt{busy} & output & 1 & left & High from clear through done \\
+\hline
+\texttt{done} & output & 1 & left & One-cycle completion pulse \\
+\hline
+\texttt{mac\_clear} & output & 1 & left & Clear strobe, exposed for observability \\
+\hline
+\texttt{mac\_en} & output & 1 & left & Accumulate strobe, exposed for observability \\
+\hline
+\texttt{tap\_idx} & output & 6 & left & Tap index being read \\
+\hline
+\texttt{acc} & output & 40 signed & left & Raw sum, neither scaled nor saturated \\
+\hline
+\end{tabular}
+\label{tab:pins}
+\end{center}
+\end{table*}
+
+Three of those outputs are internal control wires brought out so that a test
+can observe the control sequence directly. Removing \texttt{mac\_clear},
+\texttt{mac\_en}, and \texttt{tap\_idx} would reduce the interface from 93 pins
+to 85 without changing the function.
+
+\subsection{Discussion}
+The design meets its function, tap count, arithmetic width, clock, throughput,
+and physical verification goals. Four limitations are worth stating plainly.
+
+The missing output stage is the one proposal target not delivered. A
+40-bit result is correct but is not what a downstream 16-bit audio path can
+consume, so a shift, round, and saturate stage remains necessary before the
+accelerator is usable in the application that motivated it.
+
+Storage dominates the design. Of 2,096 flip-flops, 2,048 hold samples
+and coefficients and only 48 are the accumulator and the controller state.
+Since both memories are flip-flop arrays and nothing is clock gated, every
+stored bit is clocked on every cycle regardless of whether a convolution is in
+progress. This is why sequential power is roughly two-thirds of the total, and
+it is the largest opportunity for improvement: clock gating the two
+memories, or replacing them with a latch array or compiled SRAM, would reduce
+both area and power use.
+
+Both power figures are vectorless tool estimates computed with a default
+switching activity, not activity derived from simulation. The register and
+clock components are the believable part, because flip-flops and the clock
+network toggle every cycle by construction. The combinational component is the
+soft part of the estimate.
+
+The proposal mentioned a multi-project shuttle as a possible target,
+and no shuttle tile budget was ever fixed. Picking SKY130 still made it a project that can be picked up at a later point and modified for TinyTapeout if resources became available. The delivered core is
+130,465\,\textmu m\textsuperscript{2}, which is several times the area of a
+small shuttle tile, so I made no claim about fit. 
+
+\section{Conclusion}
+
+A 64-tap programmable FIR convolution accelerator was implemented from
+SystemVerilog through a routed and physically verified layout in SKY130. The
+accelerator computes one output every 66 cycles with a single MAC, uses 16-bit
+signed samples and coefficients and a 40-bit accumulator, and closes timing at
+50\,MHz with 0.155\,ns of post-route setup margin and no violating paths. It
+occupies 77,950\,\textmu m\textsuperscript{2} of standard cells in a
+130,465\,\textmu m\textsuperscript{2} core at 60.4\% utilization, draws an
+estimated 7.362\,mW at 1.8\,V, passes front-end and back-end design rule checking with zero
+violations, and matches its netlist under layout-versus-schematic comparison.
+The accelerator presents the raw accumulator sum, so the 16-bit scaled and
+saturated output specified in the proposal is not implemented.
+
+Future work falls into three parts. The output stage should be added, which
+brings a rounding and saturation policy and a fixed-point format decision with
+it. The two coefficient and sample memories should be clock gated or moved out
+of flip-flops, which is where both the area and the power are concentrated.
+The 45\,nm comparison in Table~\ref{tab:node} should be
+completed so that the architectural and process contributions can be separated. I couldn't get to it because of COE systems' downtime over the weekend. 
+
+The screenshots displayed are from Surfer for waveforms, and KLayout for display. I would have liked to use Innovus screenshots since there are some view options that are desireable: critical path highlight, 3D overview, highlighting functional blocks, etc. This was also not possible due to losing access to COE systems. 
+\newpage
+\begin{thebibliography}{00}
+% Ordered by first citation in the text, as IEEE requires.
+\bibitem{southwell} S. Southwell, ``Finite impulse response filters part 1: Convolution and HDL,'' LinkedIn, Sept. 11, 2023. [Online]. Available: https://www.linkedin.com/pulse/finite-impulse-response-filters-part-1-convolution-hdl-southwell
+\bibitem{aes5} Audio Engineering Society, ``AES5-2018: AES recommended practice for professional digital audio---preferred sampling frequencies for applications employing pulse-code modulation,'' 2018. [Online]. Available: https://aes.org/publications/standards-store/?id=14
+\bibitem{wikifir} Wikipedia contributors, ``Finite impulse response,'' Wikipedia, The Free Encyclopedia. [Online]. Available: https://en.wikipedia.org/wiki/Finite\_impulse\_response. Accessed: Sept. 28, 2026.
+\bibitem{firsvg} BlanchardJ, ``FIR Filter.svg,'' Wikimedia Commons, Feb. 23, 2008. Public domain. [Online]. Available: https://commons.wikimedia.org/wiki/File:FIR\_Filter.svg
+\bibitem{calcs} OpenAI, ``ChatGPT-assisted FIR accelerator specification tables and audio-throughput calculations,'' generated Sept. 2026. Calculations reviewed and incorporated by the author.
+\bibitem{blockdiag} E. Karabay and OpenAI, ``FIR convolution accelerator ASIC block diagram,'' generated Sept. 2026. Figure redrawn by the author to highlight data and control flow.
+\bibitem{weste} N. H. E. Weste and D. Harris, CMOS VLSI Design: A Circuits and Systems Perspective, 4th ed. Boston, MA, USA: Addison-Wesley, 2011.
+\bibitem{sky130} SkyWater Technology and Google, ``SKY130 PDK device details,'' SkyWater Open Source PDK documentation. [Online]. Available: https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html
+\end{thebibliography}
+
+\end{document}
