@@ -474,7 +474,7 @@ routing layer is met1.
 \hline
 \textbf{Metric} & \textbf{Synthesis} & \textbf{Final layout} \\
 \hline
-Cell area (\textmu m\textsuperscript{2}) & 77,949.76 & --- \\
+Cell area (\textmu m\textsuperscript{2}) & 77,949.76 & 78,755.53 \\
 \hline
 Core area (\textmu m\textsuperscript{2}) & --- & 130,465 \\
 \hline
@@ -619,8 +619,8 @@ default activity adds another 1.164\,mW.
 Table~\ref{tab:node} compares the SKY130 implementation with a 45\,nm
 implementation of the identical RTL and timing constraint, intended to separate
 the contribution of the process from the contribution of the architecture. The
-45\,nm column used the OSU \texttt{gscl45nm} standard cell library for
-FreePDK45, the same Genus and Innovus versions, the same 20\,ns clock,
+45\,nm column used FreePDK45 \cite{freepdk45} with the OSU \texttt{gscl45nm}
+standard cell library \cite{osucells}, the same Genus and Innovus versions, the same 20\,ns clock,
 uncertainty and I/O delays, and the same 60\% floorplan target. The supply
 values are the \texttt{nom\_voltage} attribute of each liberty file: 1.8 in
 \texttt{sky130\_fd\_sc\_hd\_\_tt\_025C\_1v80} and 1.1 in \texttt{gscl45nm},
@@ -631,8 +631,15 @@ the \texttt{strmout} utility needed to export the cell layouts is not installed.
 
 \begin{table}[htbp]
 \caption{Process Comparison, Identical RTL and 50\,MHz Constraint}
-\begin{center}
-\begin{tabular}{|l|l|l|}
+\label{tab:node}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{
+    |>{\raggedright\arraybackslash}X
+    |>{\raggedright\arraybackslash}p{0.19\columnwidth}
+    |>{\raggedright\arraybackslash}p{0.19\columnwidth}|}
 \hline
 \textbf{Metric} & \textbf{SKY130, 130\,nm} & \textbf{FreePDK45, 45\,nm} \\
 \hline
@@ -662,9 +669,7 @@ Shortest closing period, synthesis-only sweep (ns) & 6.0 & 2.0 \\
 \hline
 Total power (mW) & 7.362 & 5.170 \\
 \hline
-\end{tabular}
-\label{tab:node}
-\end{center}
+\end{tabularx}
 \end{table}
 
 The 45\,nm synthesis rows are partly a library artifact. In \texttt{gscl45nm}
@@ -713,9 +718,10 @@ nodes. At 45\,nm, synthesis closes at 2.0\,ns with no violating paths and fails
 at 1.875\,ns by 12.7\,ps, against the 5.20\,ns implied by the 20\,ns slack, a
 factor of 2.6. At SKY130 it closes at 6\,ns and fails at 5\,ns by 18.1\,ps,
 against 17.13\,ns, a factor of 2.9; this bracket is coarser, 1\,ns against
-0.125\,ns. Under a 20\,ns constraint Genus stops optimizing once timing is met
-and maps the logic to the cheapest cells, so slack at a loose constraint
-describes the netlist the tool chose, not the speed of the process. The sweep
+0.125\,ns. The behavior is consistent with Genus ceasing optimization under a
+20\,ns constraint once timing is met and mapping the logic to the cheapest
+cells, so slack at a loose constraint describes the netlist the tool chose,
+not the speed of the process. The sweep
 covers synthesis only, with no clock tree and no routed wiring, and neither
 column was placed and routed at the swept period. The routed area and power at
 that period are therefore unknown, and the swept frequency is not achievable at
@@ -842,6 +848,8 @@ The screenshots displayed are from Surfer for waveforms, and KLayout for display
 \bibitem{blockdiag} E. Karabay and OpenAI, ``FIR convolution accelerator ASIC block diagram,'' generated Sept. 2026. Figure redrawn by the author to highlight data and control flow.
 \bibitem{weste} N. H. E. Weste and D. Harris, CMOS VLSI Design: A Circuits and Systems Perspective, 4th ed. Boston, MA, USA: Addison-Wesley, 2011.
 \bibitem{sky130} SkyWater Technology and Google, ``SKY130 PDK device details,'' SkyWater Open Source PDK documentation. [Online]. Available: https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html
+\bibitem{freepdk45} J. E. Stine, I. Castellanos, M. Wood, J. Henson, F. Love, W. R. Davis, P. D. Franzon, M. Bucher, S. Basavarajaiah, J. Oh, and R. Jenkal, ``FreePDK: An open-source variation-aware design kit,'' in Proc. IEEE Int. Conf. Microelectronic Systems Education (MSE), 2007, pp. 173--174.
+\bibitem{osucells} Oklahoma State University VLSI Computer Architecture Research Group, ``OSU FreePDK45 standard cell libraries.'' [Online]. Available: https://vlsiarch.ecen.okstate.edu/flows/
 \end{thebibliography}
 
 \end{document}
