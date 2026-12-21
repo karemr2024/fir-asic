@@ -536,15 +536,99 @@ liquid cooling, so every package across that range yields a rise well below
 choice because the absolute dissipation is small; power density alone does not
 set junction temperature.
 
+\subsection{Estimate Versus Measured Result}
+The proposal set no numeric area or power target, so Table~\ref{tab:est}
+compares the SKY130 result with a model built after the fact from information
+that was available before synthesis: the architecture, the register count in
+the RTL, and the liberty file. It is not a figure from the proposal, and it was
+not adjusted once the measured values were known.
+
+The library gives 20.0192\,\textmu m\textsuperscript{2} for the flip-flop
+\texttt{dfxtp\_1} and 3.7536\,\textmu m\textsuperscript{2} for \texttt{nand2\_1}.
+Logic is counted in NAND2 equivalents, taken as static CMOS transistor count
+divided by four: 1.5 for a two-input AND, 3 for a 2:1 multiplexer and 7 for a
+28-transistor mirror full adder \cite{weste}. Storage is 2,048 memory bits,
+40 accumulator bits and 8 controller bits (two state bits and a six-bit tap
+counter), 2,096 flip-flops or 41,960\,\textmu m\textsuperscript{2}. A
+$16 \times 16$ array multiplier needs 256 partial-product AND gates and 240
+full adders, 2,064 equivalents, and the 40-bit accumulator adder is 40 full
+adders, 280 equivalents. Each 64-to-1 select is 63 multiplexers per bit, so
+the two 16-bit selects take 2,016 multiplexers, 6,048 equivalents. The logic
+total of 8,392 equivalents is 31,500\,\textmu m\textsuperscript{2}, giving
+73,460\,\textmu m\textsuperscript{2} and 4,648 cells. For power, each
+flip-flop clock pin of 1.794\,fF is charged once per cycle:
+$2{,}096 \times 1.794\,\mathrm{fF} \times (1.8\,\mathrm{V})^2 \times
+50\,\mathrm{MHz} = 0.609$\,mW.
+
+\begin{table}[htbp]
+\caption{Pre-Synthesis Estimate Against Measured Result, SKY130}
+\begin{center}
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Quantity} & \textbf{Estimate} & \textbf{Measured} & \textbf{Error} \\
+\hline
+Flip-flops (check) & 2,096 & 2,096 & --- \\
+\hline
+Logic area (\textmu m\textsuperscript{2}) & 31,500 & 35,990 & $-12.5\%$ \\
+\hline
+Cell area (\textmu m\textsuperscript{2}) & 73,460 & 77,950 & $-5.8\%$ \\
+\hline
+Cell count & 4,648 & 6,304 & $-26.3\%$ \\
+\hline
+Total power (mW) & 0.609 & 7.362 & $-91.7\%$ \\
+\hline
+\end{tabular}
+\label{tab:est}
+\end{center}
+\end{table}
+
+The flip-flop row is a consistency check, not a measure of the model: it
+confirms that synthesis neither removed nor duplicated registers, and because
+the netlist uses only \texttt{dfxtp\_1}, the storage area is then identical on
+both sides by construction. All of the area error is in the logic, which is
+4,489\,\textmu m\textsuperscript{2} low, and the per-module synthesis areas
+locate it. The memory logic exceeds the estimate by
+7,118\,\textmu m\textsuperscript{2} (29,820 against 22,702): the model counts
+only the read selects and leaves out the hold multiplexer in front of each of
+the 2,048 memory flip-flops and the coefficient write decode. Counting those as
+multiplexers would overshoot to 45,764\,\textmu m\textsuperscript{2}, so
+synthesis builds the select and hold logic more cheaply than a multiplexer
+tree. The multiplier errs the other way, 2,952\,\textmu m\textsuperscript{2}
+below the estimate (4,796 against 7,747). The library full adder is 5.3 NAND2
+equivalents rather than 7, and synthesis likely builds a multiplier with fewer
+adders than an array. The accumulator adder with its clear and enable logic is
+154\,\textmu m\textsuperscript{2} above the estimate, and the controller
+logic, absent from the model, adds 169\,\textmu m\textsuperscript{2}. The
+estimate therefore lands 5.8\% low because two larger errors partly cancel.
+The usual explanation for a low hand count, buffering and the clock tree, does
+not apply: SKY130 synthesis inserted no buffers, and the synthesis figure
+precedes clock tree synthesis. The cell count is low for the same reason as
+the logic area; the two memories hold 5,676 cells against 4,064 estimated.
+
+The power estimate is an order of magnitude low. It models only the load that
+the flip-flops present to the clock net. Clock-net switching after routing is
+0.991\,mW, so the model accounts for 61\% of that component; the rest is clock
+wire and clock buffer input capacitance. Most of the measured power is
+4.643\,mW of internal power in the flip-flops themselves, from the clocked
+nodes inside each cell that switch every cycle. That energy is in the
+library's internal power tables and not in any pin capacitance, so a $CV^2f$
+model built on pin capacitance cannot capture it. Combinational power at the
+default activity adds another 1.164\,mW.
+
 \subsection{Process Comparison}
 Table~\ref{tab:node} compares the SKY130 implementation with a 45\,nm
 implementation of the identical RTL and timing constraint, intended to separate
 the contribution of the process from the contribution of the architecture. The
-45\,nm column is pending: the course compute environment was unavailable when
-this report was prepared, and the comparison run had not completed.
+45\,nm column used the OSU \texttt{gscl45nm} standard cell library for
+FreePDK45, the same Genus and Innovus versions, the same 20\,ns clock,
+uncertainty and I/O delays, and the same 60\% floorplan target. The supply
+values are the \texttt{nom\_voltage} attribute of each liberty file: 1.8 in
+\texttt{sky130\_fd\_sc\_hd\_\_tt\_025C\_1v80} and 1.1 in \texttt{gscl45nm},
+whose only operating condition is the typical corner at 1.1\,V and
+27\,\textdegree C. The 45\,nm column stops at routing: DRC, LVS and GDS export
+were not run at 45\,nm, because Calibre does not run on any available host and
+the \texttt{strmout} utility needed to export the cell layouts is not installed.
 
-% TODO: fill the FreePDK45 column once the 45 nm Genus and Innovus runs finish.
-% Record the library operating voltage from the .lib before comparing power.
 \begin{table}[htbp]
 \caption{Process Comparison, Identical RTL and 50\,MHz Constraint}
 \begin{center}
@@ -552,31 +636,92 @@ this report was prepared, and the comparison run had not completed.
 \hline
 \textbf{Metric} & \textbf{SKY130, 130\,nm} & \textbf{FreePDK45, 45\,nm} \\
 \hline
-Supply voltage (V) & 1.80 & TBD \\
+Supply voltage (V) & 1.80 & 1.1 \\
 \hline
-Synthesis cell area (\textmu m\textsuperscript{2}) & 77,949.76 & TBD \\
+Synthesis cell area (\textmu m\textsuperscript{2}) & 77,949.76 & 44,641.69 \\
 \hline
-Cell count & 6,304 & TBD \\
+Routed standard-cell area (\textmu m\textsuperscript{2}) & 78,755.53 & 32,497.15 \\
 \hline
-Synthesis slack (ns) & $+2.474$ & TBD \\
+Cell count, synthesis & 6,304 & 13,177 \\
 \hline
-Core area (\textmu m\textsuperscript{2}) & 130,465 & TBD \\
+Cell count, routed & 6,386 & 9,583 \\
 \hline
-Placed utilization & 60.4\% & TBD \\
+Synthesis slack (ns) & $+2.474$ & $+14.396$ \\
 \hline
-Post-route slack (ns) & $+0.155$ & TBD \\
+Core area (\textmu m\textsuperscript{2}) & 130,465 & 64,192 \\
 \hline
-Total power (mW) & 7.362 & TBD \\
+Placed utilization & 60.4\% & 50.8\% \\
+\hline
+Post-route slack (ns) & $+0.155$ & $+13.356$ \\
+\hline
+Clock estimate from synthesis slack (MHz) & 58.39 & 192.14 \\
+\hline
+Clock estimate from post-route slack (MHz) & 51.43 & 160.15 \\
+\hline
+Shortest closing period, synthesis-only sweep (ns) & 6.0 & 2.0 \\
+\hline
+Total power (mW) & 7.362 & 5.170 \\
 \hline
 \end{tabular}
 \label{tab:node}
 \end{center}
 \end{table}
 
+The 45\,nm synthesis rows are partly a library artifact. In \texttt{gscl45nm}
+the outputs of AOI21X1, AOI22X1, NAND2X1 and NOR2X1 declare a
+\texttt{max\_capacitance} of zero, which is a library defect: no load can
+satisfy it. Genus responds by inserting a buffer after every such gate, 3,925
+buffers for 3,926 gate instances. They add 9,210\,\textmu m\textsuperscript{2},
+20.6\% of the 44,642\,\textmu m\textsuperscript{2} synthesis area, and still
+leave 5,888 maximum-capacitance violations open. Innovus deletes all 3,925 in
+the buffer-removal step at the start of placement optimization and does not
+buffer for the limit again, so the routed netlist contains none, and it reports
+the same 3,926 nets as maximum-capacitance violations after routing. The net
+drop from 13,177 to 9,583 cells is 3,594, smaller than the removal, because
+331 cells were added in the same flow: 305 clock tree buffers, 10 BUFX4
+buffers and 16 inverters. The rest of the change is resizing, which does not
+alter the count. The routed rows are therefore the trustworthy comparison. Without the buffers
+the synthesized netlist is about 18,875 NAND2 equivalents against 20,767 at
+SKY130, roughly 9\% fewer rather than 14.5\% more. After routing it is 17,312
+against 20,981, using 1.8772\,\textmu m\textsuperscript{2} for NAND2X1 and
+3.7536\,\textmu m\textsuperscript{2} for \texttt{nand2\_1}.
+
 Because the two libraries operate at different supply voltages, the power
 figures are not directly comparable without stating both voltages, and any
 area ratio should be read against the nominal feature size rather than treated
 as a figure of merit for the design.
+
+The clock network is the one power component that grows at 45\,nm, from
+1.236 to 2.117\,mW, 41\% of the 45\,nm total against 17\% at SKY130. A hand
+check agrees with the tool. After routing, Innovus reports 17.236\,pF of clock
+sink capacitance, 1.507\,pF of clock wire and 1.646\,pF of clock buffer input
+capacitance. $CV^2f = 20.389\,\mathrm{pF} \times (1.1\,\mathrm{V})^2 \times
+50\,\mathrm{MHz} = 1.234$\,mW, against 1.242\,mW of clock switching power in
+the power report. The same check at SKY130 gives 0.954 against 0.991\,mW. The
+cause is the flip-flop rather than the clock buffers: the clock pin of
+DFFPOSX1 is 8.22\,fF against 1.79\,fF for \texttt{dfxtp\_1}, 4.6 times larger,
+which outweighs the 0.37 ratio of the squared supply voltages. The remaining
+0.875\,mW of the 45\,nm clock figure is 0.839\,mW of internal power in the 305
+CLKBUF1 buffers and 0.036\,mW of leakage.
+
+The two clock estimate rows extrapolate the 20\,ns result as
+$f \approx 1/(T-U-S)$, with period $T = 20$\,ns, clock uncertainty
+$U = 0.4$\,ns and setup slack $S$, by the same formula in both columns. A
+synthesis-only sweep of the clock period shows that this extrapolation
+understates the achievable frequency by roughly a factor of three at both
+nodes. At 45\,nm, synthesis closes at 2.0\,ns with no violating paths and fails
+at 1.875\,ns by 12.7\,ps, against the 5.20\,ns implied by the 20\,ns slack, a
+factor of 2.6. At SKY130 it closes at 6\,ns and fails at 5\,ns by 18.1\,ps,
+against 17.13\,ns, a factor of 2.9; this bracket is coarser, 1\,ns against
+0.125\,ns. Under a 20\,ns constraint Genus stops optimizing once timing is met
+and maps the logic to the cheapest cells, so slack at a loose constraint
+describes the netlist the tool chose, not the speed of the process. The sweep
+covers synthesis only, with no clock tree and no routed wiring, and neither
+column was placed and routed at the swept period. The routed area and power at
+that period are therefore unknown, and the swept frequency is not achievable at
+the area and power in the rest of Table~\ref{tab:node}. The synthesis cell area
+alone already grows, from 44,642 to 47,152\,\textmu m\textsuperscript{2} at
+45\,nm and from 77,950 to 85,854\,\textmu m\textsuperscript{2} at SKY130.
 
 \subsection{Interface}
 Table~\ref{tab:pins} lists the chip interface. The synthesized block has 93
@@ -670,14 +815,20 @@ occupies 77,950\,\textmu m\textsuperscript{2} of standard cells in a
 estimated 7.362\,mW at 1.8\,V, passes front-end and back-end design rule checking with zero
 violations, and matches its netlist under layout-versus-schematic comparison.
 The accelerator presents the raw accumulator sum, so the 16-bit scaled and
-saturated output specified in the proposal is not implemented.
+saturated output specified in the proposal is not implemented. The same RTL in
+FreePDK45 routes in 32,497\,\textmu m\textsuperscript{2} of standard cells and
+draws an estimated 5.170\,mW at 1.1\,V, with the clock network the one power
+component that grows.
 
 Future work falls into three parts. The output stage should be added, which
 brings a rounding and saturation policy and a fixed-point format decision with
 it. The two coefficient and sample memories should be clock gated or moved out
 of flip-flops, which is where both the area and the power are concentrated.
-The 45\,nm comparison in Table~\ref{tab:node} should be
-completed so that the architectural and process contributions can be separated. I couldn't get to it because of COE systems' downtime over the weekend. 
+The 45\,nm implementation in Table~\ref{tab:node} stops at routing and should
+be taken through design rule checking and layout-versus-schematic comparison
+once a host that runs Calibre is available, and both nodes should be placed and
+routed at the periods found by the synthesis sweep to measure the area and
+power that the higher clock costs.
 
 The screenshots displayed are from Surfer for waveforms, and KLayout for display. I would have liked to use Innovus screenshots since there are some view options that are desireable: critical path highlight, 3D overview, highlighting functional blocks, etc. This was also not possible due to losing access to COE systems. 
 \newpage
