@@ -9,6 +9,9 @@
 \usepackage{listings}
 \usepackage{tabularx}
 \usepackage{array}
+% Loaded last. breaklinks lets long URLs wrap inside a two-column line, and
+% \url keeps underscores literal so a reader can copy a link out of the PDF.
+\usepackage[hidelinks,breaklinks=true]{hyperref}
 
 % Figures live next to this file. Uncomment the \includegraphics lines
 % in Section placeholders once the PNGs are dropped in.
@@ -62,6 +65,15 @@ that was not implemented.
 \noindent\textbf{\textit{LLM Use Disclosure---}}
 \textbf{LLM tools were used in the formatting, rewording,
 and organization of this report.}
+\end{quote}
+
+\begin{quote}
+\small
+\noindent\textbf{\textit{Code Availability---}}
+The RTL, the self-checking testbenches, the Genus and Innovus scripts, the
+physical verification runset wrapper, and the source of this report are in a
+public repository with the full commit history at\\
+\url{https://github.com/karemr2024/fir-asic}
 \end{quote}
 \section{Introduction}
 
@@ -840,16 +852,16 @@ The screenshots displayed are from Surfer for waveforms, and KLayout for display
 \newpage
 \begin{thebibliography}{00}
 % Ordered by first citation in the text, as IEEE requires.
-\bibitem{southwell} S. Southwell, ``Finite impulse response filters part 1: Convolution and HDL,'' LinkedIn, Sept. 11, 2023. [Online]. Available: https://www.linkedin.com/pulse/finite-impulse-response-filters-part-1-convolution-hdl-southwell
-\bibitem{aes5} Audio Engineering Society, ``AES5-2018: AES recommended practice for professional digital audio---preferred sampling frequencies for applications employing pulse-code modulation,'' 2018. [Online]. Available: https://aes.org/publications/standards-store/?id=14
-\bibitem{wikifir} Wikipedia contributors, ``Finite impulse response,'' Wikipedia, The Free Encyclopedia. [Online]. Available: https://en.wikipedia.org/wiki/Finite\_impulse\_response. Accessed: Sept. 28, 2026.
-\bibitem{firsvg} BlanchardJ, ``FIR Filter.svg,'' Wikimedia Commons, Feb. 23, 2008. Public domain. [Online]. Available: https://commons.wikimedia.org/wiki/File:FIR\_Filter.svg
+\bibitem{southwell} S. Southwell, ``Finite impulse response filters part 1: Convolution and HDL,'' LinkedIn, Sept. 11, 2023. [Online]. Available: \url{https://www.linkedin.com/pulse/finite-impulse-response-filters-part-1-convolution-hdl-southwell}
+\bibitem{aes5} Audio Engineering Society, ``AES5-2018: AES recommended practice for professional digital audio---preferred sampling frequencies for applications employing pulse-code modulation,'' 2018. [Online]. Available: \url{https://aes.org/publications/standards-store/?id=14}
+\bibitem{wikifir} Wikipedia contributors, ``Finite impulse response,'' Wikipedia, The Free Encyclopedia. [Online]. Available: \url{https://en.wikipedia.org/wiki/Finite_impulse_response}. Accessed: Sept. 28, 2026.
+\bibitem{firsvg} BlanchardJ, ``FIR Filter.svg,'' Wikimedia Commons, Feb. 23, 2008. Public domain. [Online]. Available: \url{https://commons.wikimedia.org/wiki/File:FIR_Filter.svg}
 \bibitem{calcs} OpenAI, ``ChatGPT-assisted FIR accelerator specification tables and audio-throughput calculations,'' generated Sept. 2026. Calculations reviewed and incorporated by the author.
 \bibitem{blockdiag} E. Karabay and OpenAI, ``FIR convolution accelerator ASIC block diagram,'' generated Sept. 2026. Figure redrawn by the author to highlight data and control flow.
 \bibitem{weste} N. H. E. Weste and D. Harris, CMOS VLSI Design: A Circuits and Systems Perspective, 4th ed. Boston, MA, USA: Addison-Wesley, 2011.
-\bibitem{sky130} SkyWater Technology and Google, ``SKY130 PDK device details,'' SkyWater Open Source PDK documentation. [Online]. Available: https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html
+\bibitem{sky130} SkyWater Technology and Google, ``SKY130 PDK device details,'' SkyWater Open Source PDK documentation. [Online]. Available: \url{https://skywater-pdk.readthedocs.io/en/main/rules/device-details.html}
 \bibitem{freepdk45} J. E. Stine, I. Castellanos, M. Wood, J. Henson, F. Love, W. R. Davis, P. D. Franzon, M. Bucher, S. Basavarajaiah, J. Oh, and R. Jenkal, ``FreePDK: An open-source variation-aware design kit,'' in Proc. IEEE Int. Conf. Microelectronic Systems Education (MSE), 2007, pp. 173--174.
-\bibitem{osucells} Oklahoma State University VLSI Computer Architecture Research Group, ``OSU FreePDK45 standard cell libraries.'' [Online]. Available: https://vlsiarch.ecen.okstate.edu/flows/
+\bibitem{osucells} Oklahoma State University VLSI Computer Architecture Research Group, ``OSU FreePDK45 standard cell libraries.'' The project host no longer answers; archived copy of Feb. 16, 2025. [Online]. Available: \url{https://web.archive.org/web/20250216080222/https://vlsiarch.ecen.okstate.edu/flows/}
 \end{thebibliography}
 
 \end{document}
